@@ -81,3 +81,9 @@ Fourworld.js/
 ## 📄 License
 
 [MIT License](./LICENSE) © 2026 Fourworld.js Contributors
+
+# Fourworld.js v3.0.0
+
+**Spatial & Pure 4D Native WebGL Game Engine**
+
+👉 **[Live Demo (ブラウザで今すぐ試す)](https://korokorokun2006-web.github.io/4D-GameEngine-Fourworld.js/Fourworld/)**
