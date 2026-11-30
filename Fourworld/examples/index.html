@@ -3,236 +3,247 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fourworld.js v2.0.0 - Live 4D Interactive Showcase</title>
+  <title>Fourworld.js v3.0.0 — Pure 4D Native WebGL Game Engine</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
-    html, body { width: 100%; height: 100%; background: #070a14; color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
-    #gl-canvas { display: block; width: 100vw; height: 100vh; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #070a14;
+      color: #e2e8f0;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+    #gl-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
     #hud {
-      position: fixed; top: 16px; left: 16px; z-index: 10;
-      background: rgba(15, 23, 42, 0.84); backdrop-filter: blur(8px);
-      border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 12px;
-      padding: 14px 18px; max-width: 350px;
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      background: rgba(10, 14, 24, 0.8);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 10px;
+      padding: 14px 16px;
+      backdrop-filter: blur(8px);
+      max-width: 310px;
+      font-size: 13px;
+      line-height: 1.5;
     }
-    h1 { font-size: 15px; color: #38bdf8; margin-bottom: 4px; letter-spacing: 0.05em; }
-    .sub { font-size: 11px; color: #64748b; margin-bottom: 8px; }
-    p { font-size: 12px; color: #94a3b8; line-height: 1.5; margin-bottom: 10px; }
-    .controls { display: flex; flex-direction: column; gap: 8px; }
-    label { font-size: 12px; display: flex; justify-content: space-between; color: #cbd5e1; }
-    input[type="range"] { width: 100%; accent-color: #38bdf8; cursor: pointer; }
-    .btn-row { display: flex; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
+    #hud h1 {
+      font-size: 16px;
+      color: #38bdf8;
+      margin-bottom: 4px;
+    }
+    #hud p.sub {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 10px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
     button {
-      flex: 1; padding: 6px 8px; font-size: 11px; font-weight: 600;
-      background: rgba(56, 189, 248, 0.18); color: #38bdf8;
-      border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 6px; cursor: pointer;
-      white-space: nowrap;
+      background: rgba(56, 189, 248, 0.15);
+      color: #e0f2fe;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s;
     }
-    button:hover { background: rgba(56, 189, 248, 0.35); }
-    button.active { background: rgba(168, 85, 247, 0.35); border-color: #a855f7; color: #f8fafc; }
-    #radar-box {
-      position: fixed; bottom: 16px; right: 16px; z-index: 10;
-      border: 1px solid rgba(168, 85, 247, 0.55); border-radius: 8px; overflow: hidden;
+    button:hover, button.active {
+      background: rgba(56, 189, 248, 0.38);
     }
-    .labels { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
-    .tag {
-      position: absolute; transform: translate(-50%, -100%);
-      font-size: 11px; font-weight: bold; padding: 2px 6px; border-radius: 4px;
-      background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(56, 189, 248, 0.5);
-      color: #f8fafc; white-space: nowrap;
+    .slider-row {
+      margin: 8px 0;
+    }
+    .slider-row label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #38bdf8;
+    }
+    #radar-canvas {
+      display: block;
+      width: 100%;
+      height: 44px;
+      border-radius: 6px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      margin-top: 8px;
+    }
+    .hint {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #94a3b8;
     }
   </style>
 </head>
 <body>
+  <canvas id="gl-canvas"></canvas>
 
   <div id="hud">
-    <h1>FOURWORLD.JS v2.0.0</h1>
-    <div class="sub">Zero-Dependency Pure 4D Native WebGL Engine</div>
-    <p>
-      <b>Wheel / R・F / Slider:</b> W-Axis Hyperplane Slice<br>
-      <b>Drag:</b> Orbit 3D Camera | <b>Space:</b> 4D Burst & Audio
-    </p>
+    <h1>Fourworld.js v3.0.0</h1>
+    <p class="sub">Spatial &amp; Pure 4D Native WebGL Engine</p>
+
+    <div class="controls" id="shape-buttons">
+      <button data-shape="tesseract" class="active">Tesseract (8-cell)</button>
+      <button data-shape="pentachoron">5-Cell</button>
+      <button data-shape="hexadecachoron">16-Cell</button>
+      <button data-shape="icositetrachoron">24-Cell</button>
+      <button data-shape="hypersphere">Hypersphere S³</button>
+    </div>
+
+    <div class="slider-row">
+      <label>
+        <span>Camera W-Slice</span>
+        <span id="w-val">0.00</span>
+      </label>
+      <input id="w-slider" type="range" min="-2.5" max="2.5" step="0.01" value="0" />
+    </div>
+
     <div class="controls">
-      <label><span>Slice Hyperplane (W)</span><span id="w-val">0.00</span></label>
-      <input id="w-slider" type="range" min="-3.5" max="3.5" step="0.01" value="0" />
-      <div class="btn-row" id="poly-btns">
-        <button data-poly="24cell" class="active">24-Cell</button>
-        <button data-poly="5cell">5-Cell</button>
-        <button data-poly="16cell">16-Cell</button>
-      </div>
-      <div class="btn-row">
-        <button id="btn-burst">4D Burst & Sound</button>
-        <button id="btn-rot">4D Spin: ON</button>
-      </div>
+      <button id="btn-burst">4D Burst &amp; Audio</button>
+      <button id="btn-autorot" class="active">Auto 4D Rotate: ON</button>
+    </div>
+
+    <canvas id="radar-canvas" width="276" height="44"></canvas>
+    <div class="hint">
+      Drag: Orbit 3D | Wheel / R,F: Move W-axis
     </div>
   </div>
 
-  <div id="radar-box">
-    <canvas id="w-radar" width="280" height="64"></canvas>
-  </div>
+  <script type="module">
+    import { FW } from './Fourworld.js';
 
-  <div class="labels" id="labels"></div>
-
-  <!-- Load Fourworld.js from repository root -->
-  <script src="../Fourworld.js"></script>
-
-  <script>
     const canvas = document.getElementById('gl-canvas');
-    const game = new FW.Game(canvas, {
-      gravity: new FW.Vector4(0, 0, 0, 0),
-      clearColor: [0.025, 0.035, 0.075, 1.0]
-    });
+    const radarCanvas = document.getElementById('radar-canvas');
+    const wSlider = document.getElementById('w-slider');
+    const wVal = document.getElementById('w-val');
+    const btnBurst = document.getElementById('btn-burst');
+    const btnAutoRot = document.getElementById('btn-autorot');
 
-    const scene = new FW.Scene4D();
-    scene.camera.position.set(0, 2.8, 8.5, 0);
-    scene.camera.target.set(0, 0.2, 0, 0);
+    const game = new FW.Game(canvas);
+    const radar = new FW.WAxisRadar(radarCanvas, { wRange: 3.0 });
 
-    // 1. Left: Tesseract (8-cell) at W = -1.2
-    const tesseract = new FW.Entity4D(
-      FW.Polytope.createTesseract(2.2),
-      new FW.Material4D({ baseColor: [0.22, 0.74, 0.97], rimColor: [0.4, 0.95, 1.0] })
-    );
-    tesseract.position.set(-3.2, 0.3, 0, -1.2);
-    tesseract.tag = 'Tesseract (W=-1.2)';
-    scene.addObject(tesseract);
-
-    // 2. Center: Switchable Polytope (default: 24-cell) at W = 0.0
     const polytopes = {
-      '24cell': { poly: FW.Polytope.createIcositetrachoron(2.6), label: '24-Cell (W=0.0)' },
-      '5cell':  { poly: FW.Polytope.createPentachoron(2.6),      label: '5-Cell (W=0.0)' },
-      '16cell': { poly: FW.Polytope.createHexadecachoron(2.4),   label: '16-Cell (W=0.0)' }
+      tesseract: () => FW.Polytope.createTesseract(1.6),
+      pentachoron: () => FW.Polytope.createPentachoron(1.9),
+      hexadecachoron: () => FW.Polytope.createHexadecachoron(1.8),
+      icositetrachoron: () => FW.Polytope.createIcositetrachoron(1.8),
+      hypersphere: () => FW.Polytope.createHypersphere(1.25, 4)
     };
 
-    const centerEntity = new FW.Entity4D(
-      polytopes['24cell'].poly,
-      new FW.Material4D({ baseColor: [0.66, 0.33, 0.97], rimColor: [0.96, 0.35, 0.65] })
-    );
-    centerEntity.position.set(0, 0.3, 0, 0.0);
-    centerEntity.tag = polytopes['24cell'].label;
-    scene.addObject(centerEntity);
+    class Main4DScene extends FW.Scene4D {
+      onEnter() {
+        this.autoRotate = true;
+        this.camYaw = 0.6;
+        this.camPitch = 0.35;
+        this.camDist = 5.2;
 
-    // 3. Right: Hypersphere (3-Sphere) at W = +1.2
-    const hypersphere = new FW.Entity4D(
-      FW.Polytope.createHypersphere(1.3, 4),
-      new FW.Material4D({ baseColor: [0.1, 0.85, 0.55], rimColor: [0.98, 0.8, 0.15] })
-    );
-    hypersphere.position.set(3.2, 0.3, 0, 1.2);
-    hypersphere.tag = 'Hypersphere (W=+1.2)';
-    scene.addObject(hypersphere);
+        const mat = new FW.Material4D({
+          baseColor: [0.3, 0.78, 1.0],
+          coolColor: [0.1, 0.45, 1.0],
+          warmColor: [1.0, 0.32, 0.68],
+          rimColor: [0.65, 0.96, 1.0],
+          ghostRange: 2.6,
+          ghostOpacity: 0.2
+        });
 
-    // 4. W-Axis Radar
-    const radar = new FW.WAxisRadar(document.getElementById('w-radar'), { wRange: 3.5 });
+        this.mainObj = new FW.Entity4D(polytopes.tesseract(), mat);
+        this.addObject(this.mainObj);
 
-    // 2D Projected Labels
-    const labelBox = document.getElementById('labels');
-    const tagEls = scene.entities.map(ent => {
-      const el = document.createElement('div');
-      el.className = 'tag';
-      el.textContent = ent.tag;
-      labelBox.appendChild(el);
-      return el;
+        // Satellite 4D object offset along W-axis
+        const satMat = new FW.Material4D({
+          baseColor: [0.95, 0.45, 0.75],
+          ghostRange: 2.6,
+          ghostOpacity: 0.22
+        });
+        this.satellite = new FW.Entity4D(FW.Polytope.createHexadecachoron(0.85), satMat);
+        this.satellite.position.set(1.9, 0.4, -0.8, 0.8);
+        this.addObject(this.satellite);
+      }
+
+      onUpdate(dt, gameInstance) {
+        super.onUpdate(dt, gameInstance);
+
+        const deltas = gameInstance.input.consumeDeltas();
+        this.camYaw -= deltas.dx * 0.007;
+        this.camPitch = Math.max(-1.3, Math.min(1.3, this.camPitch + deltas.dy * 0.007));
+
+        let nextW = this.camera.w + deltas.dw * 0.35;
+        if (gameInstance.input.isDown('KeyR')) nextW += dt * 1.4;
+        if (gameInstance.input.isDown('KeyF')) nextW -= dt * 1.4;
+        nextW = Math.max(-2.5, Math.min(2.5, nextW));
+
+        this.camera.w = nextW;
+        wSlider.value = nextW.toFixed(2);
+        wVal.textContent = nextW.toFixed(2);
+
+        this.camera.position.x = Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
+        this.camera.position.y = Math.sin(this.camPitch) * this.camDist;
+        this.camera.position.z = Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
+
+        if (this.autoRotate) {
+          this.mainObj.rotation.xw += dt * 0.75;
+          this.mainObj.rotation.yw += dt * 0.45;
+          this.mainObj.rotation.xy += dt * 0.25;
+
+          this.satellite.rotation.zw += dt * 1.1;
+          this.satellite.rotation.xz += dt * 0.6;
+        }
+      }
+
+      onRender(renderer) {
+        super.onRender(renderer);
+        radar.render(this.entities, this.camera);
+      }
+    }
+
+    const scene = new Main4DScene();
+    game.setScene(scene);
+    game.start();
+
+    // UI Bindings
+    document.getElementById('shape-buttons').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-shape]');
+      if (!btn) return;
+      document.querySelectorAll('#shape-buttons button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      scene.mainObj.polytope = polytopes[btn.dataset.shape]();
+      game.audio.playTone4D(scene.mainObj.position, scene.camera, { freq: 520, duration: 0.18 });
     });
 
-    // Polytope Switcher Buttons
-    document.querySelectorAll('#poly-btns button').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#poly-btns button').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        const key = btn.getAttribute('data-poly');
-        centerEntity.polytope = polytopes[key].poly;
-        centerEntity.tag = polytopes[key].label;
-        tagEls[1].textContent = centerEntity.tag;
-        triggerBurst();
-      });
-    });
-
-    // Controls & Camera
-    let autoSpin = true;
-    let yaw = 0, pitch = 0.32, camDist = 8.8;
-    let soundTimer = 0;
-
-    const slider = document.getElementById('w-slider');
-    const wVal = document.getElementById('w-val');
-    slider.addEventListener('input', (e) => {
-      scene.camera.w = parseFloat(e.target.value);
+    wSlider.addEventListener('input', () => {
+      scene.camera.w = parseFloat(wSlider.value);
       wVal.textContent = scene.camera.w.toFixed(2);
     });
 
-    function triggerBurst() {
-      scene.particles.burst(centerEntity.position, 140, 4.2, [0.45, 0.88, 1.0]);
-      scene.camera.shake4D(0.28, 0.35);
-      game.audio.playTone4D(centerEntity.position, scene.camera, {
-        freq: 523.25, type: 'triangle', duration: 0.4, volume: 0.45
+    btnBurst.addEventListener('click', () => {
+      scene.particles.burst(scene.mainObj.position, 80, 3.6, [0.4, 0.9, 1.0]);
+      scene.camera.shake4D(0.18, 0.25);
+      game.audio.playTone4D(scene.mainObj.position, scene.camera, {
+        freq: 320,
+        type: 'triangle',
+        duration: 0.35
       });
-    }
-
-    document.getElementById('btn-burst').addEventListener('click', triggerBurst);
-    document.getElementById('btn-rot').addEventListener('click', (e) => {
-      autoSpin = !autoSpin;
-      e.target.textContent = `4D Spin: ${autoSpin ? 'ON' : 'OFF'}`;
     });
 
-    scene.onUpdate = function (dt, g) {
-      FW.Scene4D.prototype.onUpdate.call(this, dt, g);
-
-      const deltas = g.input.consumeDeltas();
-      let dw = deltas.dw;
-      if (g.input.isDown('KeyR')) dw += 1.8 * dt;
-      if (g.input.isDown('KeyF')) dw -= 1.8 * dt;
-
-      if (dw !== 0) {
-        this.camera.w = Math.max(-3.5, Math.min(3.5, this.camera.w + dw));
-        slider.value = this.camera.w;
-        wVal.textContent = this.camera.w.toFixed(2);
-      }
-
-      if (deltas.dx !== 0 || deltas.dy !== 0) {
-        yaw -= deltas.dx * 0.007;
-        pitch = Math.max(-1.2, Math.min(1.2, pitch + deltas.dy * 0.007));
-      }
-      this.camera.position.x = Math.sin(yaw) * Math.cos(pitch) * camDist;
-      this.camera.position.y = Math.sin(pitch) * camDist + 0.3;
-      this.camera.position.z = Math.cos(yaw) * Math.cos(pitch) * camDist;
-
-      if (g.input.isDown('Space')) {
-        triggerBurst();
-        g.input.keys['Space'] = false;
-      }
-
-      if (autoSpin) {
-        tesseract.rotation.xw += 0.8 * dt;
-        tesseract.rotation.yw += 0.5 * dt;
-        centerEntity.rotation.xw += 0.6 * dt;
-        centerEntity.rotation.zw += 0.7 * dt;
-        hypersphere.rotation.yw += 0.9 * dt;
-      }
-
-      soundTimer += dt;
-      if (soundTimer >= 0.8) {
-        soundTimer = 0;
-        g.audio.playTone4D(tesseract.position, this.camera, { freq: 220, type: 'sawtooth', duration: 0.2, volume: 0.25 });
-        g.audio.playTone4D(hypersphere.position, this.camera, { freq: 660, type: 'sine', duration: 0.2, volume: 0.25 });
-      }
-
-      const viewW = canvas.clientWidth || window.innerWidth;
-      const viewH = canvas.clientHeight || window.innerHeight;
-      radar.render(this.entities, this.camera);
-
-      for (let i = 0; i < this.entities.length; i++) {
-        const ent = this.entities[i];
-        const proj = FW.Projector.toScreen(ent.position, this.camera, viewW, viewH);
-        const el = tagEls[i];
-        if (proj.visible && Math.abs(proj.dw) < 1.6) {
-          el.style.display = 'block';
-          el.style.left = `${proj.x}px`;
-          el.style.top = `${proj.y - 30}px`;
-        } else {
-          el.style.display = 'none';
-        }
-      }
-    };
-
-    game.setScene(scene);
-    game.start();
+    btnAutoRot.addEventListener('click', () => {
+      scene.autoRotate = !scene.autoRotate;
+      btnAutoRot.textContent = `Auto 4D Rotate: ${scene.autoRotate ? 'ON' : 'OFF'}`;
+      btnAutoRot.classList.toggle('active', scene.autoRotate);
+    });
   </script>
 </body>
 </html>
