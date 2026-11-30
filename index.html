@@ -326,8 +326,8 @@
       FW.Polytope.createHexadecachoron(0.85),
       makeMat([0.45, 1.0, 0.55], [0.15, 0.65, 1.0], [1.0, 0.45, 0.75], 0.95, 4.0),
       'Satellite 16-Cell',
+      [-2.6, 0.2, 0, -0.9],
 コードは注意してご使用ください。
-[-2.6, 0.2, 0, -0.9],
 FW.Physics4D.createHypersphereCollider(0.6, 1.0, 0.85)
 );
 satelliteB.velocity.set(0, -0.4, 1.75, 0.85);
@@ -414,7 +414,7 @@ btnWell.textContent = 'GravityWell: OFF';
 } else {
 gravityWell.enabled = true;
 gravityWell.mode = mode;
-btnWell.textContent = GravityWell: ${mode[0].toUpperCase() + mode.slice(1)};
+btnWell.textContent = GravityWell: ${mode.toUpperCase() + mode.slice(1)};
 }
 });
 btnShadows.addEventListener('click', () => {
