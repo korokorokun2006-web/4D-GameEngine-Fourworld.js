@@ -5,7 +5,7 @@
 Fourworld.js is a zero-dependency **4-dimensional (X, Y, Z, W) game engine** powered by pure native WebGL 1.0/2.0.  
 It packs real-time 4D hyperplane slicing, 4D-to-3D perspective projection, 6-plane rotations, 4D rigid-body physics, 4D spatial audio, and a Zero-GC (zero garbage collection) runtime architecture into a single standalone file.
 
-👉 **[Launch Live Demo](https://github.io)**
+👉 **[Launch Live Demo](https://korokorokun2006-web/4D-GameEngine-Fourworld.js/index.html)**
 
 ---
 
