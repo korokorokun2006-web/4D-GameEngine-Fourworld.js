@@ -190,7 +190,6 @@
     const hudLabels = document.getElementById('hud-labels');
     const rayStatus = document.getElementById('raycast-status');
 
-    // Initialize 4D Game Engine (zero gravity; controlled by 4D GravityWell)
     const game = new FW.Game(glCanvas, {
       gravity: new FW.Vector4(0, 0, 0, 0)
     });
@@ -228,10 +227,10 @@
     }
 
     const labeledEntities = [];
-    function registerEntity(polytope, material, name, pos, collider = null) {
+    function registerEntity(polytope, material, name, x, y, z, w, collider = null) {
       const ent = new FW.Entity4D(polytope, material);
       ent.tag = name;
-      ent.position.set(pos[0], pos[1], pos[2], pos[3]);
+      ent.position.set(x, y, z, w);
       if (collider) ent.collider = collider;
       scene.addObject(ent);
 
@@ -242,12 +241,12 @@
       return ent;
     }
 
-    // 1. Tesseract (8-cell) with rotation-aware 4D OBB Collider at W = 0.0
+    // 1. Tesseract (8-cell) at W = 0.0
     const tesseract = registerEntity(
       FW.Polytope.createTesseract(1.65),
       makeMat([0.25, 0.78, 1.0], [0.1, 0.45, 1.0], [1.0, 0.32, 0.62]),
       'Tesseract (8-cell)',
-      [0, 0.2, 0, 0],
+      0, 0.2, 0, 0,
       FW.Physics4D.createOBB4DCollider(new FW.Vector4(0.82, 0.82, 0.82, 0.82), 0, 0.6)
     );
 
@@ -256,7 +255,7 @@
       FW.Polytope.createIcositetrachoron(1.6),
       makeMat([0.2, 0.92, 0.68], [0.1, 0.55, 0.95], [0.95, 0.82, 0.2]),
       '24-Cell',
-      [-3.5, 0.3, -1.0, -1.6],
+      -3.5, 0.3, -1.0, -1.6,
       FW.Physics4D.createHypersphereCollider(1.1, 0, 0.6)
     );
 
@@ -265,7 +264,7 @@
       FW.Polytope.createCliffordTorus(1.05, 1.05, 14, 14, 0.16),
       makeMat([0.95, 0.45, 0.78], [0.35, 0.35, 1.0], [1.0, 0.62, 0.22]),
       'Clifford Torus',
-      [3.5, 0.3, -1.0, 1.6],
+      3.5, 0.3, -1.0, 1.6,
       FW.Physics4D.createHypersphereCollider(1.2, 0, 0.6)
     );
 
@@ -279,7 +278,7 @@
       morpher.polytope,
       makeMat([0.75, 0.52, 1.0], [0.2, 0.6, 1.0], [1.0, 0.4, 0.5]),
       'Morph: 5-Cell <-> 600-Cell',
-      [0, 0.7, -4.2, 0.8],
+      0, 0.7, -4.2, 0.8,
       FW.Physics4D.createHypersphereCollider(1.25, 0, 0.6)
     );
 
@@ -288,7 +287,7 @@
       FW.Polytope.createDuocylinder(0.95, 0.95, 12, 12),
       makeMat([0.35, 0.9, 0.95], [0.15, 0.45, 0.95], [0.95, 0.45, 0.85]),
       'Duocylinder',
-      [-3.8, -0.4, 2.2, -2.4],
+      -3.8, -0.4, 2.2, -2.4,
       FW.Physics4D.createAABB4DCollider(new FW.Vector4(0.95, 0.95, 0.95, 0.95), 0, 0.5)
     );
 
@@ -297,11 +296,11 @@
       FW.Polytope.createSpherinder(0.85, 1.5, 12),
       makeMat([1.0, 0.65, 0.25], [0.25, 0.75, 0.95], [1.0, 0.28, 0.45]),
       'Spherinder',
-      [3.8, -0.4, 2.2, 2.4],
+      3.8, -0.4, 2.2, 2.4,
       FW.Physics4D.createAABB4DCollider(new FW.Vector4(0.85, 0.85, 0.85, 0.85), 0, 0.5)
     );
 
-    // 7. Dynamic Orbiting Hyperspheres & Hexadecachoron (16-cell) affected by 4D Gravity Well
+    // 7. Dynamic Orbiting Satellites affected by 4D Gravity Well
     const wellCenter = new FW.Vector4(0, 0.2, 0, 0);
     const gravityWell = new FW.GravityWell4D({
       position: wellCenter,
@@ -317,7 +316,7 @@
       FW.Polytope.createHypersphere(0.55, 4),
       makeMat([1.0, 0.85, 0.25], [0.2, 0.85, 1.0], [1.0, 0.35, 0.35], 0.95, 4.0),
       'Satellite S^3',
-      [2.6, 0.2, 0, 0.9],
+      2.6, 0.2, 0, 0.9,
       FW.Physics4D.createHypersphereCollider(0.55, 1.0, 0.85)
     );
     satelliteA.velocity.set(0, 0.4, -1.75, -0.85);
@@ -326,12 +325,13 @@
       FW.Polytope.createHexadecachoron(0.85),
       makeMat([0.45, 1.0, 0.55], [0.15, 0.65, 1.0], [1.0, 0.45, 0.75], 0.95, 4.0),
       'Satellite 16-Cell',
-      [-2.6, 0.2, 0, -0.9],
+      -2.6, 0.2, 0, -0.9,
+      FW.Physics4D.createHypersphereCollider(0.6, 1.0, 0.85)
+    );
+    satelliteB.velocity.set(0, -0.4, 1.75, 0.85);
+
+    // Ambient 4D starfield particles
 コードは注意してご使用ください。
-FW.Physics4D.createHypersphereCollider(0.6, 1.0, 0.85)
-);
-satelliteB.velocity.set(0, -0.4, 1.75, 0.85);
-// Ambient 4D starfield particles
 for (let i = 0; i < 220; i++) {
 scene.particles.spawn(
 (Math.random() - 0.5) * 18,
@@ -344,7 +344,6 @@ scene.particles.spawn(
 [0.45, 0.88, 1.0]
 );
 }
-// W-Sonar action
 function fireSonar() {
 scene.sonar.pulse(scene.camera.position, 8.5, 18.0, [0.25, 0.95, 1.0]);
 scene.particles.burst(scene.camera.position, 40, 3.8, [0.3, 0.9, 1.0]);
@@ -355,7 +354,6 @@ type: 'triangle',
 volume: 0.35
 });
 }
-// 4D Raycast action from camera position along 3D look direction in current W-hyperplane
 const rayDir = new FW.Vector4();
 function fireRaycast4D() {
 const cam = scene.camera;
@@ -388,7 +386,6 @@ volume: 0.2
 rayStatus.textContent = 4D Ray missed at W = ${cam.w.toFixed(2)}. Adjust W (R/F or Wheel) to align slices!;
 }
 }
-// UI Button bindings
 const btnMode = document.getElementById('btn-mode');
 const btnSonar = document.getElementById('btn-sonar');
 const btnRay = document.getElementById('btn-ray');
@@ -431,7 +428,6 @@ btnEcho.textContent = W-Echo: ${echoEnabled ? 'ON' : 'OFF'};
 });
 let keyCooldown = 0;
 scene.on('update', (dt) => {
-// 6-plane 4D rotations
 tesseract.rotation.xw += 0.55 * dt;
 tesseract.rotation.yz += 0.35 * dt;
 cell24.rotation.yw += 0.6 * dt;
@@ -465,11 +461,12 @@ keyCooldown = 0.25;
 });
 scene.on('render', () => {
 radar.render(scene.entities, scene.camera);
-// Update 2D HUD labels via FW.Projector.toScreen
 const w = window.innerWidth;
 const h = window.innerHeight;
 for (let i = 0; i < labeledEntities.length; i++) {
-const { ent, el } = labeledEntities[i];
+const item = labeledEntities[i];
+const ent = item.ent;
+const el = item.el;
 const proj = FW.Projector.toScreen(ent.position, scene.camera, w, h);
 if (!proj.visible || Math.abs(proj.dw) > 4.2) {
 el.style.display = 'none';
@@ -483,4 +480,4 @@ el.textContent = ${ent.tag} (ΔW:${proj.dw >= 0 ? '+' : ''}${proj.dw.toFixed(2)}
 }
 });
 game.setScene(scene);
-game.start();
+game.start()
