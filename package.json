@@ -1,4 +1,3 @@
-json
 {
   "name": "fourworld.js",
   "version": "4.0.0",
@@ -41,3 +40,9 @@ json
   "author": "korokorokun2006-web",
   "license": "MIT"
 }
+
+GitHub リポジトリの最終ファイル構成チェック
+
+リポジトリ直下に以下のファイルが揃っていれば、GitHub Pages（https://github.io）および CDN 経由（https://jsdelivr.net）の両方で即座に利用可能になります。
+コードを表示
+図式の SVG をダウンロード
