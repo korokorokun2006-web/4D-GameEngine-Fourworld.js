@@ -216,87 +216,15 @@ Open `http://localhost:8000` locally, or test immediately online via the **[Live
 	• Column-major Float32Array(16) 4x4 matrix for 4D rotations and 3D view/projection matrices.
 	• Methods: identity(), copy(m), clone(), multiplyMatrices(a, b), multiply(m), makeRotationPlane(plane, angle), fromEuler4D(euler), transformVector4(v, out), transformVector4Transposed(v, out), makePerspective(fovRad, aspect, near, far), makeLookAt(eye, target, up), transpose().
 
-2. 4D Polytopes, Morphing & Serialization (Polytope, MorphPolytope4D)
+- **FW.Matrix4D**: 4x4 matrix for 4D rotations and 3D view/projection (`identity()`, `copy()`, `multiply()`, `makePerspective()`, etc.)
+- **Polytope & MorphPolytope4D**: 4D polytope generators (Tesseract, Pentachoron, Hypersphere, etc.) and Zero-GC real-time dimensional morphing (`createTesseract()`, `merge()`, `setProgress()`, etc.)
+- **Slicer, Material4D & Renderer4D**: 4D hyperplane slicer, 4D spectral material settings, and native WebGL 4D renderer (`slicePolytope()`, `renderObjects()`, etc.)
+- **Visualizers**: 4D hyperspherical sonar (`WSonar4D`), W-axis afterimage trail (`WEchoTrail`), 4D reference grid (`Grid4D`), and 4D particle system (`Particles4D`)
+- **Camera4D & Projector**: 4D camera controls, 6-plane rotation matrices, and 4D world-to-screen HUD projection (`toScreen()`)
+- **Game Loop, Physics & HUD**: `Entity4D`, `Scene4D`, 4D gravity wells (`GravityWell4D`), `Physics4D` with 4D collision resolution & raycasting, 4D spatial audio, W-axis radar, debug HUD, tweens, and input management
 
-• new FW.Polytope(vertices, tetrahedra, normals4D)
-	• Properties: vertices (Float32Array), vertexCount, tetrahedra (Uint16Array|Uint32Array), tetraCount, normals4D (Float32Array), boundingRadius4D.
-	• Methods: recomputeBoundingRadius(), merge(other, otherTransform), toJSON().
-	• Static Generators & Utilities:
-		• FW.Polytope.createTesseract(size = 1) — 16 vertices, 40 tetrahedra
-		• FW.Polytope.createPentachoron(size = 1) — 5 vertices, 5 tetrahedra
-		• FW.Polytope.createHexadecachoron(size = 1) — 8 vertices, 16 tetrahedra
-		• FW.Polytope.createIcositetrachoron(size = 1) — 24 vertices, 96 tetrahedra
-		• FW.Polytope.createHexecontachoron(size = 1) — 120 vertices, 600 tetrahedra
-		• FW.Polytope.createHypersphere(radius = 1, segments = 4) — $S^3$ tetrahedral shell
-		• FW.Polytope.createCliffordTorus(majorRadius = 0.7, minorRadius = 0.7, uSegments = 16, vSegments = 16, thickness = 0.14)
-		• FW.Polytope.createDuocylinder(radius1 = 0.75, radius2 = 0.75, segments1 = 14, segments2 = 14)
-		• FW.Polytope.createSpherinder(radius = 0.75, heightW = 1.2, segments = 12)
-		• FW.Polytope.createHyperprism(baseVertices3D, baseIndices3D, heightW = 1, capped = true)
-		• FW.Polytope.merge(polytopes, transforms)
-		• FW.Polytope.fromJSON(json)
-		• FW.Polytope.computeTetraNormals(vertices, tetrahedra) / computeTetraNormalsInto(vertices, tetrahedra, outNormals)
-• new FW.MorphPolytope4D(polyA, polyB, options)
-	• Zero-GC real-time interpolation between two polytopes (progress, speed, loop).
-	• Methods: setProgress(t), update(dt).
+---
 
-3. Hyperplane Slicer, Material4D & WebGL Renderer (Slicer, Material4D, Renderer4D)
-
-• new FW.Slicer(maxTriangles = 16384)
-	• Vertex stride: 9 floats (pos.xyz, normal4D.xyzw, rimFactor, deltaW).
-	• Methods: begin(), slicePolytope(polytope, rotMatrix, position, scale, wCameraOrCamera).
-• new FW.Material4D(options)
-	• Options: baseColor, coolColor, warmColor, rimColor, rimPower (2.2), rimIntensity (1.35), wRange (2.5), opacity (0.92), ambient (0.25), ghostRange (0.0), ghostOpacity (0.18), castWShadow (true).
-• new FW.Renderer4D(canvas, options)
-	• Options: alpha, antialias, clearColor, lightDir4D, maxTriangles, wShadowRange (4.5), wShadowOpacity (0.22).
-	• Events: 'contextlost', 'contextrestored'.
-	• Methods: setSize(width, height), clear(), renderGrid(grid, camera), renderLines(buffer, vertCount, camera, additive), renderObjects(objects, camera), renderWShadows(objects, camera), renderParticles(particles, camera), dispose().
-
-4. Pure 4D Spatial Visualizers (WSonar4D, WEchoTrail, Grid4D, Particles4D)
-
-• new FW.WSonar4D(options): Expanding 4D hyperspherical scanline sonar (maxWaves, bandWidth, maxLineVertices).
-	• Methods: pulse(origin, speed = 6, maxRadius = 14, color), update(dt), buildScanlines(entities), render(renderer, entities, camera).
-• new FW.WEchoTrail(options): W-axis slice wireframe afterimage ring buffer (maxEchoes, maxVertsPerEcho, wThreshold, echoLife, color).
-	• Methods: update(dt, camera, entities), capture(camera, entities), render(renderer, camera), clear().
-• new FW.Grid4D(options): Multi-layer 4D reference grid (size, divisions, wLayers, wSpacing, y).
-	• Methods: build(cameraW).
-• new FW.Particles4D(maxParticles = 2048): Zero-GC 4D particle emitter filtered by sliceThickness.
-	• Methods: spawn(x, y, z, w, vx, vy, vz, vw, life, size, color), burst(origin, count, speed, color), update(dt, damping), buildRenderBuffer(cameraW).
-
-5. 4D Camera, Controls & HUD Projector (Camera4D, Projector)
-
-• new FW.Camera4D(options)
-	• Properties: position (Vector4), target (Vector4), w (getter/setter for position.w), rotation (Euler4D), rotor (Rotor4D|null), projectionMode ('slice' | 'perspective4D'), wFocalLength (3.5), fov, aspect, near, far.
-	• Methods: getRotationMatrix(), getSliceNormal(), attachControls(input, options), detachControls(), shake4D(intensity, duration), update(dt), getEffectivePosition(), getViewProjectionMatrix().
-• FW.Projector.toScreen(vec4, camera4D, width, height)
-	• Projects a 4D world coordinate into { x, y, z, w, dw, visible } screen pixel coordinates.
-
-6. Game Loop, Physics, Gravity Wells, Audio & HUD
-
-• new FW.Entity4D(polytope, material) (alias: FW.Mesh4D)
-	• Properties: polytope, material, position, rotation, rotor, scale, velocity, visible, tag, collider, onCollision, onTrigger.
-	• Events: 'collision', 'trigger', 'warpW'.
-	• Methods: getRotationMatrix().
-• new FW.Scene4D()
-	• Properties: entities, camera, grid, particles, sonar, echoTrail, showGrid, showWShadows.
-	• Events: 'entityAdded', 'entityRemoved', 'enter', 'exit', 'update', 'render'.
-	• Methods: addObject(entity), removeObject(entity), onEnter(game), onExit(game), onUpdate(dt, game), onRender(renderer), dispose().
-• new FW.Physics4D(gravity)
-	• Static Collider Factories:
-		• FW.Physics4D.createHypersphereCollider(radius, mass = 1, restitution = 0.5, isTrigger = false)
-		• FW.Physics4D.createAABB4DCollider(halfExtents, mass = 1, restitution = 0.4, isTrigger = false)
-		• FW.Physics4D.createOBB4DCollider(halfExtents, mass = 1, restitution = 0.4, isTrigger = false)
-	• Methods: addGravityWell(well), removeGravityWell(well), resolvePair(a, b), step(entities, dt, substeps = 2), raycast4D(originVec4, dirVec4, maxDistance, entities, ignoreEntity).
-• new FW.GravityWell4D(options)
-	• Options: position, strength (12.0), radius (8.0), minDistance (0.4), wWeight (1.5), mode ('attract' | 'repel' | 'warpW'), warpRadius (0.85), warpTargetW (0.0), enabled (true).
-	• Methods: apply(entities, dt).
-• new FW.Audio4D()
-	• Methods: unlock(), playTone4D(sourcePos, listenerCam, options), dispose().
-• new FW.WAxisRadar(canvas2D, options): Renders relative W-positions of all entities onto a 2D canvas (render(entities, camera4D)).
-• new FW.DebugHUD4D(game, options): Fixed overlay displaying FPS, active tetrahedra, rendered triangles, 4D position, projection mode, and 6-plane angles (update(dtFrame), setVisible(visible), dispose()).
-• new FW.Tweens(): 4D property tweening with Easings (linear, easeInQuad, easeOutQuad, easeInOutQuad, easeOutCubic, easeInOutCubic, easeOutBack).
-• new FW.Input4D(element): Unified keyboard, mouse drag, wheel W-axis, and multi-touch input (isDown(code), getMoveVector4(out), consumeDeltas(), dispose()).
-• new FW.Game(canvas, options): Fixed 60Hz update + variable render loop with scene stack management (enableDebugHUD(options), resize(), getCurrentScene(), setScene(scene), pushScene(scene), popScene(), start(), stop(), dispose()).
-
-License
+## License
 
 MIT License — Copyright (c) 2026 Fourworld.js Contributors
