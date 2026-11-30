@@ -1,356 +1,313 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Fourworld.js v4.0.0 — Standard 4D WebGL Game Engine</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fourworld.js v4.0.0 - 4D Native WebGL Demo</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
     html, body {
-      width: 100%; height: 100%; overflow: hidden;
-      background: #060913; color: #e2e8f0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070a14;
+      color: #e2e8f0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
       user-select: none;
     }
-    #gl-canvas { width: 100vw; height: 100vh; display: block; cursor: grab; }
-    #gl-canvas:active { cursor: grabbing; }
-
-    .hud-panel {
+    #gl-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    #radar-wrap {
       position: fixed;
-      background: rgba(10, 15, 28, 0.84);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      border-radius: 10px;
-      backdrop-filter: blur(8px);
-      padding: 12px 14px;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 100;
+    }
+    #radar-canvas {
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 6px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
     }
     #controls-panel {
-      top: 14px; right: 14px; width: 280px;
-      max-height: calc(100vh - 95px); overflow-y: auto;
-      display: flex; flex-direction: column; gap: 9px;
-    }
-    .panel-title {
-      font-size: 13px; font-weight: 700; color: #38bdf8;
-      border-bottom: 1px solid rgba(56, 189, 248, 0.2);
-      padding-bottom: 6px; margin-bottom: 2px;
-      display: flex; justify-content: space-between; align-items: center;
-    }
-    .control-group { display: flex; flex-direction: column; gap: 3px; }
-    .control-group label {
-      font-size: 11px; color: #94a3b8;
-      display: flex; justify-content: space-between;
-    }
-    .control-group label span { color: #38bdf8; font-weight: 600; }
-    select, button, input[type="range"] {
-      width: 100%; background: #0f172a; color: #e2e8f0;
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      width: 270px;
+      background: rgba(8, 12, 22, 0.85);
       border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 6px; padding: 6px 8px; font-size: 11.5px;
-      outline: none; cursor: pointer;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      z-index: 100;
+      backdrop-filter: blur(6px);
     }
-    input[type="range"] { padding: 0; height: 5px; accent-color: #38bdf8; }
-    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    #controls-panel h2 {
+      font-size: 13px;
+      color: #38bdf8;
+      margin-bottom: 8px;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+      padding-bottom: 4px;
+    }
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
     button {
-      background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(236, 72, 153, 0.25));
-      font-weight: 600; transition: border-color 0.2s, transform 0.1s;
+      flex: 1;
+      padding: 6px 8px;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #7dd3fc;
+      border-radius: 4px;
+      font-size: 11px;
+      cursor: pointer;
+      transition: background 0.15s;
     }
-    button:hover { border-color: #38bdf8; }
-    button:active { transform: scale(0.98); }
-    .toggle-row {
-      display: flex; align-items: center; justify-content: space-between;
-      font-size: 11px; color: #cbd5e1;
+    button:hover {
+      background: rgba(56, 189, 248, 0.32);
     }
-    .toggle-row input { width: auto; accent-color: #f472b6; cursor: pointer; }
-
-    #radar-panel { bottom: 14px; left: 14px; padding: 9px 11px; }
-    #radar-panel .title { font-size: 10.5px; color: #94a3b8; margin-bottom: 5px; }
-    #radar-canvas { display: block; border-radius: 6px; border: 1px solid rgba(148, 163, 184, 0.2); }
-
-    #help-panel {
-      bottom: 14px; right: 14px; font-size: 10.5px;
-      color: #94a3b8; line-height: 1.55;
+    .key-hint {
+      color: #94a3b8;
+      font-size: 11px;
+      margin-top: 6px;
     }
-    #help-panel kbd {
-      background: #1e293b; color: #e2e8f0; padding: 1px 4px;
-      border-radius: 3px; border: 1px solid #334155; font-family: monospace;
+    .key-hint b {
+      color: #f8fafc;
     }
   </style>
 </head>
 <body>
   <canvas id="gl-canvas"></canvas>
 
-  <!-- v4.0.0 Interactive Controls -->
-  <div id="controls-panel" class="hud-panel">
-    <div class="panel-title">
-      <span>FOURWORLD.JS</span>
-      <span style="color:#f472b6;font-size:11px;">v4.0.0 STANDARD</span>
+  <div id="controls-panel">
+    <h2>Fourworld.js 4D Sandbox</h2>
+    <div class="key-hint">
+      <b>WASD / 矢印</b>: 3D移動 (X/Z)<br>
+      <b>Space / Q</b>: 上昇 / 下降 (Y)<br>
+      <b>R / F or ホイール</b>: <b>W軸</b>移動 (4次元スライス)<br>
+      <b>マウスドラッグ</b>: 3D視点回転<br>
+      <b>Shift + ドラッグ / IJKL</b>: 4D超平面チルト (XW/YW)<br>
+      <b>P</b>: 投影モード切替 (Slice / Perspective4D)<br>
+      <b>Enter</b>: W-Sonar パルス発射
     </div>
-
-    <div class="control-group">
-      <label>4D Polytope / Morphing</label>
-      <select id="polytope-select">
-        <option value="tesseract" selected>Tesseract (8-Cell)</option>
-        <option value="hexecontachoron">Hexecontachoron (600-Cell)</option>
-        <option value="clifford">Clifford Torus (S¹ × S¹ in S³)</option>
-        <option value="duocylinder">Duocylinder (D² × D²)</option>
-        <option value="spherinder">Spherinder (S² × I)</option>
-        <option value="icositetrachoron">Icositetrachoron (24-Cell)</option>
-        <option value="morph">4D Morph: Pentachoron ↔ 16-Cell</option>
-      </select>
-    </div>
-
-    <div class="control-group">
-      <label>4D Camera Projection</label>
-      <select id="proj-select">
-        <option value="slice" selected>Hyperplane Slice (w = cam.w)</option>
-        <option value="perspective4D">4D Perspective Projection</option>
-      </select>
-    </div>
-
-    <div class="control-group">
-      <label>Camera W-Coordinate <span id="w-val">0.00</span></label>
-      <input id="w-slider" type="range" min="-2.5" max="2.5" step="0.01" value="0" />
-    </div>
-
-    <div class="control-group">
-      <label>Hyperplane Tilt (XW Plane) <span id="tilt-val">0.00</span></label>
-      <input id="tilt-slider" type="range" min="-1.2" max="1.2" step="0.02" value="0" />
-    </div>
-
-    <div class="control-group">
-      <label>Object 4D Spin Speed <span id="rot-val">0.60</span></label>
-      <input id="rot-slider" type="range" min="0" max="2.0" step="0.05" value="0.6" />
-    </div>
-
-    <div class="toggle-row">
-      <span>W-Shadow (4D Hyperplane Shadow)</span>
-      <input id="shadow-chk" type="checkbox" checked />
-    </div>
-    <div class="toggle-row">
-      <span>W-Echo Trail (W-Slice Afterimage)</span>
-      <input id="echo-chk" type="checkbox" checked />
-    </div>
-
     <div class="btn-row">
-      <button id="sonar-btn">Fire W-Sonar</button>
-      <button id="burst-btn">4D Burst + Sound</button>
+      <button id="btn-mode">Mode: Slice</button>
+      <button id="btn-sonar">W-Sonar [Enter]</button>
+    </div>
+    <div class="btn-row">
+      <button id="btn-shadows">W-Shadows: ON</button>
+      <button id="btn-echo">W-Echo: ON</button>
     </div>
   </div>
 
-  <!-- 2D W-Axis Radar -->
-  <div id="radar-panel" class="hud-panel">
-    <div class="title">W-AXIS HYPERPLANE RADAR</div>
-    <canvas id="radar-canvas" width="260" height="50"></canvas>
+  <div id="radar-wrap">
+    <canvas id="radar-canvas" width="340" height="44"></canvas>
   </div>
 
-  <!-- Keybindings -->
-  <div id="help-panel" class="hud-panel">
-    <div><kbd>Drag</kbd> Orbit 3D &nbsp;|&nbsp; <kbd>Shift+Drag</kbd> Tilt 4D Plane &nbsp;|&nbsp; <kbd>Wheel</kbd>/<kbd>R</kbd><kbd>F</kbd> W-Slice</div>
-    <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move XZ &nbsp;|&nbsp; <kbd>Q</kbd><kbd>E</kbd> Move Y &nbsp;|&nbsp; <kbd>Space</kbd> W-Sonar Pulse</div>
-  </div>
-
+  <!-- パス指定なし（同じフォルダ内の fourworld.js を直接読み込み） -->
   <script type="module">
     import { FW } from './fourworld.js';
 
     const glCanvas = document.getElementById('gl-canvas');
     const radarCanvas = document.getElementById('radar-canvas');
-    const polytopeSelect = document.getElementById('polytope-select');
-    const projSelect = document.getElementById('proj-select');
-    const wSlider = document.getElementById('w-slider');
-    const wVal = document.getElementById('w-val');
-    const tiltSlider = document.getElementById('tilt-slider');
-    const tiltVal = document.getElementById('tilt-val');
-    const rotSlider = document.getElementById('rot-slider');
-    const rotVal = document.getElementById('rot-val');
-    const shadowChk = document.getElementById('shadow-chk');
-    const echoChk = document.getElementById('echo-chk');
-    const sonarBtn = document.getElementById('sonar-btn');
-    const burstBtn = document.getElementById('burst-btn');
 
+    // ゲームエンジン初期化（無重力空間に設定）
     const game = new FW.Game(glCanvas, {
-      clearColor: [0.022, 0.032, 0.07, 1.0],
       gravity: new FW.Vector4(0, 0, 0, 0)
     });
-
-    // Enable built-in v4.0.0 Debug HUD (top-left)
     game.enableDebugHUD();
 
-    const radar = new FW.WAxisRadar(radarCanvas, { wRange: 4.5 });
+    const scene = new FW.Scene4D();
+    scene.showGrid = true;
+    scene.showWShadows = true;
+    scene.echoTrail = new FW.WEchoTrail({
+      maxEchoes: 8,
+      wThreshold: 0.25,
+      echoLife: 1.2
+    });
 
-    const morphSystem = new FW.MorphPolytope4D(
-      FW.Polytope.createPentachoron(1.8),
-      FW.Polytope.createHexadecachoron(1.8),
-      { speed: 0.45, loop: true }
-    );
+    // カメラ位置と操作コントローラー設定
+    scene.camera.position.set(0, 1.8, 7.5, 0);
+    scene.camera.target.set(0, 0, 0, 0);
+    scene.camera.attachControls(game.input, {
+      moveSpeed: 5.5,
+      wSpeed: 3.0
+    });
 
-    function createSelectedPolytope(type) {
-      switch (type) {
-        case 'hexecontachoron': return FW.Polytope.createHexecontachoron(1.45);
-        case 'clifford': return FW.Polytope.createCliffordTorus(0.95, 0.95, 16, 16, 0.16);
-        case 'duocylinder': return FW.Polytope.createDuocylinder(1.05, 1.05, 14, 14);
-        case 'spherinder': return FW.Polytope.createSpherinder(1.0, 1.8, 12);
-        case 'icositetrachoron': return FW.Polytope.createIcositetrachoron(1.75);
-        case 'morph': return morphSystem.polytope;
-        case 'tesseract':
-        default: return FW.Polytope.createTesseract(1.65);
-      }
+    // W軸レーダー初期化
+    const radar = new FW.WAxisRadar(radarCanvas, { wRange: 5.0 });
+
+    // マテリアル生成ヘルパー
+    function createMat(base, cool, warm, opacity = 0.92, ghostRange = 2.5) {
+      return new FW.Material4D({
+        baseColor: base,
+        coolColor: cool,
+        warmColor: warm,
+        rimColor: [0.75, 0.95, 1.0],
+        opacity,
+        ghostRange,
+        ghostOpacity: 0.22,
+        castWShadow: true
+      });
     }
 
-    class StandardShowcaseScene extends FW.Scene4D {
-      constructor() {
-        super();
-        this.camera.position.set(0, 1.9, 5.4, 0);
-        this.showWShadows = true;
-        this.echoTrail = new FW.WEchoTrail({ wThreshold: 0.22, echoLife: 1.0 });
+    // 1. 中央：テッセラクト（8胞体 / 超立方体） W = 0.0
+    const tesseract = new FW.Entity4D(
+      FW.Polytope.createTesseract(1.7),
+      createMat([0.25, 0.75, 1.0], [0.1, 0.4, 1.0], [1.0, 0.3, 0.6], 0.9, 3.0)
+    );
+    tesseract.position.set(0, 0, 0, 0);
+    scene.addObject(tesseract);
 
-        this.orbitYaw = 0;
-        this.orbitPitch = 0.32;
-        this.orbitRadius = 5.6;
-        this.rotSpeed = 0.6;
-        this.isMorphing = false;
+    // 2. 左側：正24胞体（Icositetrachoron） W = -1.6
+    const cell24 = new FW.Entity4D(
+      FW.Polytope.createIcositetrachoron(1.6),
+      createMat([0.2, 0.9, 0.65], [0.1, 0.5, 0.9], [0.9, 0.8, 0.2], 0.92, 3.5)
+    );
+    cell24.position.set(-3.2, 0.2, -0.8, -1.6);
+    scene.addObject(cell24);
 
-        this.heroMat = new FW.Material4D({
-          baseColor: [0.32, 0.76, 1.0],
-          coolColor: [0.08, 0.48, 1.0],
-          warmColor: [1.0, 0.32, 0.68],
-          rimColor: [0.65, 0.96, 1.0],
-          opacity: 0.94,
-          ghostRange: 1.8,
-          ghostOpacity: 0.2
-        });
-        this.hero = new FW.Entity4D(createSelectedPolytope('tesseract'), this.heroMat);
-        this.hero.collider = FW.Physics4D.createOBB4DCollider(new FW.Vector4(0.85, 0.85, 0.85, 0.85), 0, 0.8);
-        this.addObject(this.hero);
+    // 3. 右側：クリフォード・トーラス（4Dトーラス） W = +1.6
+    const torus4D = new FW.Entity4D(
+      FW.Polytope.createCliffordTorus(1.1, 1.1, 14, 14, 0.16),
+      createMat([0.95, 0.45, 0.75], [0.4, 0.3, 1.0], [1.0, 0.6, 0.2], 0.88, 3.5)
+    );
+    torus4D.position.set(3.2, 0.2, -0.8, 1.6);
+    scene.addObject(torus4D);
 
-        // Floating 4D objects at different W-levels (cast W-Shadows & detected by W-Sonar)
-        this.satellites = [];
-        const configs = [
-          { w: -1.65, r: 2.5, phase: 0, poly: FW.Polytope.createPentachoron(0.85) },
-          { w: 1.65, r: 2.5, phase: Math.PI, poly: FW.Polytope.createHexadecachoron(0.85) },
-          { w: 1.15, r: 3.1, phase: Math.PI * 0.5, poly: FW.Polytope.createTesseract(0.65) }
-        ];
-        configs.forEach((cfg) => {
-          const mat = new FW.Material4D({
-            baseColor: [0.55, 0.85, 0.95],
-            opacity: 0.92,
-            ghostRange: 0.8,
-            ghostOpacity: 0.14,
-            castWShadow: true
-          });
-          const ent = new FW.Entity4D(cfg.poly, mat);
-          ent.position.w = cfg.w;
-          this.addObject(ent);
-          this.satellites.push({ entity: ent, radius: cfg.r, phase: cfg.phase, baseW: cfg.w });
-        });
+    // 4. 奥側：次元モーフィング（5胞体 <-> 正600胞体） W = +0.7
+    const morpher = new FW.MorphPolytope4D(
+      FW.Polytope.createPentachoron(1.6),
+      FW.Polytope.createHexecontachoron(1.3),
+      { speed: 0.35, loop: true }
+    );
+    const morphEntity = new FW.Entity4D(
+      morpher.polytope,
+      createMat([0.75, 0.55, 1.0], [0.2, 0.6, 1.0], [1.0, 0.4, 0.5], 0.95, 3.5)
+    );
+    morphEntity.position.set(0, 0.5, -3.5, 0.7);
+    scene.addObject(morphEntity);
 
-        this.time = 0;
-        this.pulseCooldown = 0;
+    // 5. 手前下：ハイパースフィア（超球 S^3） W = -0.9
+    const hypersphere = new FW.Entity4D(
+      FW.Polytope.createHypersphere(1.0, 4),
+      createMat([1.0, 0.78, 0.25], [0.2, 0.8, 0.9], [1.0, 0.3, 0.3], 0.85, 3.0)
+    );
+    hypersphere.position.set(0, -0.8, 2.5, -0.9);
+    scene.addObject(hypersphere);
+
+    // 4D空間パーティクルを散布
+    for (let i = 0; i < 180; i++) {
+      scene.particles.spawn(
+        (Math.random() - 0.5) * 14,
+        (Math.random() - 0.5) * 8,
+        (Math.random() - 0.5) * 14,
+        (Math.random() - 0.5) * 6,
+        0, 0, 0, 0,
+        999999,
+        0.09,
+        [0.4, 0.85, 1.0]
+      );
+    }
+
+    // W-Sonar 発射関数
+    function fireSonar() {
+      scene.sonar.pulse(scene.camera.position, 7.5, 16.0, [0.25, 0.95, 1.0]);
+      scene.particles.burst(scene.camera.position, 36, 3.5, [0.3, 0.9, 1.0]);
+      game.audio.playTone4D(scene.camera.position, scene.camera, {
+        freq: 520,
+        duration: 0.35,
+        type: 'triangle',
+        volume: 0.35
+      });
+    }
+
+    // UIボタン連携
+    const btnMode = document.getElementById('btn-mode');
+    const btnSonar = document.getElementById('btn-sonar');
+    const btnShadows = document.getElementById('btn-shadows');
+    const btnEcho = document.getElementById('btn-echo');
+
+    function toggleProjectionMode() {
+      const cam = scene.camera;
+      cam.projectionMode = cam.projectionMode === 'slice' ? 'perspective4D' : 'slice';
+      btnMode.textContent = cam.projectionMode === 'slice' ? 'Mode: Slice' : 'Mode: Persp4D';
+    }
+
+    btnMode.addEventListener('click', toggleProjectionMode);
+    btnSonar.addEventListener('click', fireSonar);
+
+    btnShadows.addEventListener('click', () => {
+      scene.showWShadows = !scene.showWShadows;
+      btnShadows.textContent = `W-Shadows: ${scene.showWShadows ? 'ON' : 'OFF'}`;
+    });
+
+    let echoEnabled = true;
+    const savedEchoTrail = scene.echoTrail;
+    btnEcho.addEventListener('click', () => {
+      echoEnabled = !echoEnabled;
+      scene.echoTrail = echoEnabled ? savedEchoTrail : null;
+      if (!echoEnabled) savedEchoTrail.clear();
+      btnEcho.textContent = `W-Echo: ${echoEnabled ? 'ON' : 'OFF'}`;
+    });
+
+    let keyCooldown = 0;
+
+    // 毎フレームの4D回転・アニメーション更新
+    scene.on('update', (dt) => {
+      // 4次元特有の2重回転（XW, YW, ZW面を含む6平面回転）
+      tesseract.rotation.xw += 0.55 * dt;
+      tesseract.rotation.yz += 0.35 * dt;
+
+      cell24.rotation.yw += 0.6 * dt;
+      cell24.rotation.xz += 0.4 * dt;
+
+      torus4D.rotation.zw += 0.7 * dt;
+      torus4D.rotation.xy += 0.3 * dt;
+
+      morpher.update(dt);
+      morphEntity.rotation.xw += 0.45 * dt;
+      morphEntity.rotation.zw -= 0.35 * dt;
+
+      hypersphere.rotation.yw -= 0.5 * dt;
+
+      // ショートカットキー判定
+      if (keyCooldown > 0) keyCooldown -= dt;
+      if (keyCooldown <= 0) {
+        if (game.input.isDown('KeyP')) {
+          toggleProjectionMode();
+          keyCooldown = 0.25;
+        }
+        if (game.input.isDown('Enter')) {
+          fireSonar();
+          keyCooldown = 0.25;
+        }
       }
+    });
 
-      fireSonar() {
-        this.sonar.pulse(this.camera.position, 6.5, 14.0, [0.25, 0.95, 1.0]);
-コードは注意してご使用ください。
-game.audio.playTone4D(this.camera.position, this.camera, {
-freq: 520, duration: 0.35, type: 'sine', volume: 0.35
-});
-}
-fireBurst() {
-this.particles.burst(this.hero.position, 100, 4.0, [0.4, 0.9, 1.0]);
-this.camera.shake4D(0.14, 0.28);
-game.audio.playTone4D(this.hero.position, this.camera, {
-freq: 310 + Math.abs(this.camera.w) * 150,
-duration: 0.45,
-type: 'triangle',
-volume: 0.45
-});
-}
-onUpdate(dt, gameInstance) {
-super.onUpdate(dt, gameInstance);
-this.time += dt;
-if (this.pulseCooldown > 0) this.pulseCooldown -= dt;
-if (this.isMorphing) {
-morphSystem.update(dt);
-}
-const deltas = gameInstance.input.consumeDeltas();
-const shiftHeld = gameInstance.input.isDown('ShiftLeft') || gameInstance.input.isDown('ShiftRight');
-if (shiftHeld) {
-this.camera.rotation.xw = Math.max(-1.2, Math.min(1.2, this.camera.rotation.xw + deltas.dx * 0.006));
-this.camera.rotation.yw = Math.max(-1.2, Math.min(1.2, this.camera.rotation.yw + deltas.dy * 0.006));
-tiltSlider.value = this.camera.rotation.xw.toFixed(2);
-tiltVal.textContent = this.camera.rotation.xw.toFixed(2);
-} else {
-this.orbitYaw -= deltas.dx * 0.007;
-this.orbitPitch = Math.max(-1.2, Math.min(1.2, this.orbitPitch + deltas.dy * 0.007));
-}
-const move = gameInstance.input.getMoveVector4();
-this.camera.target.x += move.x * dt * 3.0;
-this.camera.target.y += move.y * dt * 3.0;
-this.camera.target.z += move.z * dt * 3.0;
-let nextW = Math.max(-2.5, Math.min(2.5, this.camera.w + deltas.dw + move.w * dt * 2.2));
-this.camera.w = nextW;
-wSlider.value = nextW.toFixed(2);
-wVal.textContent = nextW.toFixed(2);
-if (gameInstance.input.isDown('Space') && this.pulseCooldown <= 0) {
-this.fireSonar();
-this.pulseCooldown = 0.4;
-}
-const cosP = Math.cos(this.orbitPitch);
-this.camera.position.x = this.camera.target.x + Math.sin(this.orbitYaw) * cosP * this.orbitRadius;
-this.camera.position.y = this.camera.target.y + Math.sin(this.orbitPitch) * this.orbitRadius;
-this.camera.position.z = this.camera.target.z + Math.cos(this.orbitYaw) * cosP * this.orbitRadius;
-const spd = this.rotSpeed;
-this.hero.rotation.xz += dt * 0.35 * spd;
-this.hero.rotation.xw += dt * 0.85 * spd;
-this.hero.rotation.yw += dt * 0.55 * spd;
-this.hero.rotation.zw += dt * 0.30 * spd;
-for (let i = 0; i < this.satellites.length; i++) {
-const s = this.satellites[i];
-const a = this.time * 0.6 + s.phase;
-s.entity.position.x = Math.cos(a) * s.radius;
-s.entity.position.z = Math.sin(a) * s.radius;
-s.entity.position.y = 0.6 + Math.sin(a * 1.5) * 0.45;
-s.entity.position.w = s.baseW + Math.sin(this.time * 0.85 + s.phase) * 0.35;
-s.entity.rotation.xy += dt * 0.8;
-s.entity.rotation.xw += dt * 1.0;
-}
-}
-onRender(renderer) {
-super.onRender(renderer);
-radar.render(this.entities, this.camera);
-}
-}
-const scene = new StandardShowcaseScene();
-game.setScene(scene);
-game.start();
-// UI Controls
-polytopeSelect.addEventListener('change', (e) => {
-const val = e.target.value;
-scene.isMorphing = (val === 'morph');
-scene.hero.polytope = createSelectedPolytope(val);
-scene.fireBurst();
-});
-projSelect.addEventListener('change', (e) => {
-scene.camera.projectionMode = e.target.value;
-});
-wSlider.addEventListener('input', (e) => {
-const val = parseFloat(e.target.value);
-scene.camera.w = val;
-wVal.textContent = val.toFixed(2);
-});
-tiltSlider.addEventListener('input', (e) => {
-const val = parseFloat(e.target.value);
-scene.camera.rotation.xw = val;
-tiltVal.textContent = val.toFixed(2);
-});
-rotSlider.addEventListener('input', (e) => {
-const val = parseFloat(e.target.value);
-scene.rotSpeed = val;
-rotVal.textContent = val.toFixed(2);
-});
-shadowChk.addEventListener('change', (e) => {
-scene.showWShadows = e.target.checked;
-});
-echoChk.addEventListener('change', (e) => {
-scene.echoTrail = e.target.checked ? new FW.WEchoTrail({ wThreshold: 0.22, echoLife: 1.0 }) : null;
-});
-sonarBtn.addEventListener('click', () => scene.fireSonar());
-burstBtn.addEventListener('click', () => scene.fireBurst());
+    // 描画後にW軸レーダーを更新
+    scene.on('render', () => {
+      radar.render(scene.entities, scene.camera);
+    });
+
+    game.setScene(scene);
+    game.start();
+  </script>
+</body>
+</html>
