@@ -2,7 +2,7 @@
 
 **Pure 4D Native WebGL Game Engine — Zero Dependencies, Zero-GC Architecture (v4.0.0)**
 
-[![Live Demo](https://shields.io)](https://korokorokun2006-web.github.io/fourworld.js/)
+[![Live Demo](https://shields.io)](https://github.io)
 [![License: MIT](https://shields.io)](./LICENSE)
 
 Fourworld.js is a self-contained, standard 4-dimensional game engine built natively on WebGL and the Web Audio API. Unlike 3D engines that simulate 4D through simple wireframe projections, Fourworld.js decomposes true 4D polytopes into tetrahedral cells, slices them in real time against an arbitrarily tilted 4D camera hyperplane, and renders solid 3D cross-sections with 4D lighting, spectral W-shifting, 4D rigid-body physics, and 4D spatial audio.
@@ -13,7 +13,7 @@ Fourworld.js is a self-contained, standard 4-dimensional game engine built nativ
 
 Try Fourworld.js directly in your browser with zero installation:
 
-👉 **[Launch 4D Interactive Playground (`https://korokorokun2006-web.github.io/fourworld.js/`)](https://korokorokun2006-web.github.io/fourworld.js/)**
+👉 **[Launch 4D Interactive Playground (`https://github.io`)](https://github.io)**
 
 *(Includes real-time polytope switching, 600-Cell, Clifford Torus, 4D dimensional morphing, hyperplane tilt controls, `perspective4D` mode, W-Sonar pulses, W-Shadows, W-Echo trails, and 4D spatial audio.)*
 
