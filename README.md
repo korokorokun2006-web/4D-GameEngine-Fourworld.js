@@ -211,7 +211,6 @@ Open `http://localhost:8000` locally, or test immediately online via the **[Live
   * Methods: `set(xy, xz, yz, xw, yw, zw)`, `copy(e)`, `clone()`, `toMatrix4D(out)`, `toRotor4D(out)`.
 * **`new FW.Rotor4D()`**
   * Double-quaternion representation $(q_L, q_R)$ of a 4D $SO(4)$ rotation ($v' = q_L v q_R^{-1}$).
-コードは注意してご使用ください。
 • Methods: identity(), copy(r), clone(), normalize(), fromPlaneAngle(plane, angle), multiply(b), fromEuler4D(e), slerp(b, t), rotateVector4(v, out), toMatrix4D(out).
 • new FW.Matrix4D()
 	• Column-major Float32Array(16) 4x4 matrix for 4D rotations and 3D view/projection matrices.
