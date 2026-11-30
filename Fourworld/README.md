@@ -13,7 +13,7 @@ Fourworld.js is a self-contained, standard 4-dimensional game engine built nativ
 
 Try Fourworld.js directly in your browser with zero installation:
 
-👉 **[Launch 4D Interactive Playground (`https://<username>.github.io/fourworld.js/`)](https://<username>.github.io/fourworld.js/)**
+👉 **[Launch 4D Interactive Playground (`https://korokorokun2006-web.github.io/4D-GameEngine-Fourworld.js/fourworld.js/`)](https://korokorokun2006-web.github.io/4D-GameEngine-Fourworld.js/fourworld.js/)**
 
 *(Includes real-time polytope switching, 600-Cell, Clifford Torus, 4D dimensional morphing, hyperplane tilt controls, `perspective4D` mode, W-Sonar pulses, W-Shadows, W-Echo trails, and 4D spatial audio.)*
 
