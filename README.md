@@ -216,13 +216,6 @@ Open `http://localhost:8000` locally, or test immediately online via the **[Live
 	• Column-major Float32Array(16) 4x4 matrix for 4D rotations and 3D view/projection matrices.
 	• Methods: identity(), copy(m), clone(), multiplyMatrices(a, b), multiply(m), makeRotationPlane(plane, angle), fromEuler4D(euler), transformVector4(v, out), transformVector4Transposed(v, out), makePerspective(fovRad, aspect, near, far), makeLookAt(eye, target, up), transpose().
 
-- **FW.Matrix4D**: 4x4 matrix for 4D rotations and 3D view/projection (`identity()`, `copy()`, `multiply()`, `makePerspective()`, etc.)
-- **Polytope & MorphPolytope4D**: 4D polytope generators (Tesseract, Pentachoron, Hypersphere, etc.) and Zero-GC real-time dimensional morphing (`createTesseract()`, `merge()`, `setProgress()`, etc.)
-- **Slicer, Material4D & Renderer4D**: 4D hyperplane slicer, 4D spectral material settings, and native WebGL 4D renderer (`slicePolytope()`, `renderObjects()`, etc.)
-- **Visualizers**: 4D hyperspherical sonar (`WSonar4D`), W-axis afterimage trail (`WEchoTrail`), 4D reference grid (`Grid4D`), and 4D particle system (`Particles4D`)
-- **Camera4D & Projector**: 4D camera controls, 6-plane rotation matrices, and 4D world-to-screen HUD projection (`toScreen()`)
-- **Game Loop, Physics & HUD**: `Entity4D`, `Scene4D`, 4D gravity wells (`GravityWell4D`), `Physics4D` with 4D collision resolution & raycasting, 4D spatial audio, W-axis radar, debug HUD, tweens, and input management
-
 ---
 
 ## License
