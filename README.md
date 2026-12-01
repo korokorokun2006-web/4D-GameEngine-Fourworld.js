@@ -1,4 +1,3 @@
-markdown
 # Fourworld.js v4.0.0
 
 **Pure 4D Native WebGL — Standard 4D Game Engine**
@@ -7,6 +6,11 @@ Fourworld.js is a zero-dependency, standalone **4-dimensional (X, Y, Z, W) game 
 It integrates a 6-plane 4D mathematical rotation engine, a tetrahedral cell polytope library, a Zero-GC real-time 4D hyperplane slicer, 4D-to-3D perspective projection, 4D rigid-body physics (Hypersphere, 4D AABB, and rotation-aware 4D OBB with 4D SAT), 4D spatial audio, and an event-driven scene/plugin architecture into a single file.
 
 👉 **[Launch Live Demo](https://korokorokun2006-web.github.io/4D-GameEngine-Fourworld.js/)**
+
+### 🎥 Gameplay Video / プレイ動画
+[[https://img.youtube.com/vi/xWTLS6cz6TA/maxresdefault.jpg]](https://youtu.be/xWTLS6cz6TA)
+
+👉 **Watch on YouTube:** https://youtu.be/xWTLS6cz6TA
 
 ---
 
@@ -42,7 +46,7 @@ It integrates a 6-plane 4D mathematical rotation engine, a tetrahedral cell poly
   * **W-Shadow Projection**: Projects directional 4D shadows onto the active camera hyperplane along `renderer.lightDir4D`.
   * **W-Sonar & W-Echo**: Expanding 4D hyperspherical sonar pulses and W-axis movement afterimage trails.
 * **4D Rigid-Body Physics & Raycasting**: Fixed 60Hz substep integrator supporting 4D gravity, `GravityWell4D` fields (`attract`, `repel`, `warpW`), 4D impulse resolution, triggers, and `raycast4D` across Hyperspheres, 4D AABBs, and rotation-aware 4D OBBs.
-* **4D Spatial Audio (`Audio4D`)**: Synthesizes Web Audio API tones modulated by 4D Euclidean distance attenuation ($d_{4D}$) and $|\Delta W|$ low-pass frequency cutoff.
+* **4D Spatial Audio (`Audio4D`)**: Synthesizes Web Audio API tones modulated by 4D Euclidean distance attenuation ($d_{4D}$) and $\vert{}\Delta W\vert{}$ low-pass frequency cutoff.
 
 ---
 
@@ -215,6 +219,134 @@ Open `http://localhost:8000` locally, or test immediately online via the **[Live
 • new FW.Matrix4D()
 	• Column-major Float32Array(16) 4x4 matrix for 4D rotations and 3D view/projection matrices.
 	• Methods: identity(), copy(m), clone(), multiplyMatrices(a, b), multiply(m), makeRotationPlane(plane, angle), fromEuler4D(euler), transformVector4(v, out), transformVector4Transposed(v, out), makePerspective(fovRad, aspect, near, far), makeLookAt(eye, target, up), transpose().
+
+---
+
+### 2. 4D Polytopes, Morphing & Serialization (`Polytope`, `MorphPolytope4D`)
+
+* **`new FW.Polytope(vertices, tetrahedra, normals4D)`**
+  * Stores 4D solids as packed `Float32Array` vertices (`x, y, z, w`), indexed tetrahedral cells (`Uint16Array|Uint32Array`, 4 indices each), outward 4D unit `normals4D`, and `boundingRadius4D`.
+  * Properties: `vertices`, `vertexCount`, `tetrahedra`, `tetraCount`, `normals4D`, `boundingRadius4D`.
+  * Methods: `recomputeBoundingRadius()`, `merge(other, otherTransform)`, `toJSON()`.
+  * Static Generators & Utilities:
+    * `FW.Polytope.createTesseract(size = 1)`: 8-cell / Hypercube (40 tetrahedra).
+    * `FW.Polytope.createPentachoron(size = 1)`: 5-cell / 4D Simplex (5 tetrahedra).
+    * `FW.Polytope.createHexadecachoron(size = 1)`: 16-cell / 4D Cross-Polytope (16 tetrahedra).
+    * `FW.Polytope.createIcositetrachoron(size = 1)`: 24-cell (96 tetrahedra).
+    * `FW.Polytope.createHypersphere(radius = 1, segments = 4)`: 3-sphere ($S^3$) tetrahedral boundary shell.
+    * `FW.Polytope.createCliffordTorus(majorRadius = 0.7, minorRadius = 0.7, uSegments = 16, vSegments = 16, thickness = 0.14)`: 4D Clifford Torus ($S^1 \times S^1$).
+    * `FW.Polytope.createDuocylinder(radius1 = 0.75, radius2 = 0.75, segments1 = 14, segments2 = 14)`: 4D Duocylinder ($D^2 \times D^2$).
+    * `FW.Polytope.createSpherinder(radius = 0.75, heightW = 1.2, segments = 12)`: 4D Spherinder ($S^2 \times I$).
+    * `FW.Polytope.createHexecontachoron(size = 1)`: 600-cell / Tetraplex (120 vertices, 600 regular tetrahedra).
+    * `FW.Polytope.createHyperprism(baseVertices3D, baseIndices3D, heightW = 1, capped = true)`: Extrudes any 3D triangle mesh along the W-axis.
+    * `FW.Polytope.merge(polytopes, transforms)`: Merges multiple polytopes with optional `{ position, rotation, scale }` transforms.
+    * `FW.Polytope.computeTetraNormals(vertices, tetrahedra)`, `FW.Polytope.computeTetraNormalsInto(vertices, tetrahedra, outNormals)`, `FW.Polytope.fromJSON(json)`.
+* **`new FW.MorphPolytope4D(polyA, polyB, options)`**
+  * Real-time Zero-GC dimensional morphing between two polytopes.
+  * Options: `{ progress = 0, speed = 0, loop = false }`.
+  * Properties: `progress`, `speed`, `loop`, `polytope`.
+  * Methods: `setProgress(t)`, `update(dt)`.
+
+---
+
+### 3. Hyperplane Slicer, Material4D & WebGL Renderer (`Slicer`, `Material4D`, `Renderer4D`)
+
+* **`new FW.Slicer(maxTriangles = 16384)`**
+  * Zero-GC 4D hyperplane slicer and 4D perspective projector with automatic buffer expansion.
+  * Properties: `maxTriangles`, `stride` (`9` floats per vertex: `pos(3) + normal4D(4) + rimFactor(1) + deltaW(1)`), `vertexBuffer`, `vertexCount`, `bufferResized`.
+  * Methods: `begin()`, `slicePolytope(polytope, rotMatrix, position, scale, wCameraOrCamera)`.
+* **`new FW.Material4D(options)`**
+  * 4D spectral material parameters for GLSL rendering, W-Ghost holograms, and W-Shadows.
+  * Options / Properties: `baseColor` (`[0.35, 0.72, 1.0]`), `coolColor` (`[0.1, 0.55, 1.0]`), `warmColor` (`[1.0, 0.35, 0.65]`), `rimColor` (`[0.6, 0.95, 1.0]`), `rimPower` (`2.2`), `rimIntensity` (`1.35`), `wRange` (`2.5`), `opacity` (`0.92`), `ambient` (`0.25`), `ghostRange` (`0.0`), `ghostOpacity` (`0.18`), `castWShadow` (`true`).
+* **`new FW.Renderer4D(canvas, options)`** *(mixes in `FW.EventEmitter`)*
+  * Native WebGL 1.0/2.0 4D renderer with two-pass opaque/transparent sorting, W-Ghost projection, W-Shadow hyperplane projection, dynamic VBO resizing, and context lost/restored handling.
+  * Options: `{ alpha = false, antialias = true, clearColor = [0.03, 0.04, 0.08, 1.0], lightDir4D, maxTriangles = 16384, wShadowRange = 4.5, wShadowOpacity = 0.22 }`.
+  * Properties: `canvas`, `gl`, `clearColor`, `lightDir4D`, `slicer`, `defaultMaterial`, `wShadowRange`, `wShadowOpacity`, `contextLost`, `stats` (`{ triangles, activeTetrahedra, drawCalls }`).
+  * Methods: `setSize(width, height)`, `clear()`, `renderGrid(grid, camera)`, `renderLines(buffer, vertCount, camera, additive = false)`, `renderObjects(objects, camera)`, `renderWShadows(objects, camera)`, `renderParticles(particles, camera)`, `dispose()`.
+  * Events: `'contextlost'`, `'contextrestored'`.
+
+---
+
+### 4. Pure 4D Spatial Visualizers (`WSonar4D`, `WEchoTrail`, `Grid4D`, `Particles4D`)
+
+* **`new FW.WSonar4D(options)`**
+  * 4D hyperspherical sonar system emitting expanding waves that reveal wireframe scanline contours of off-slice objects.
+  * Options / Properties: `maxWaves` (`16`), `bandWidth` (`0.45`), `maxLineVertices` (`16384`), `lineBuffer`.
+  * Methods: `pulse(origin, speed = 6.0, maxRadius = 14.0, color = [0.2, 0.9, 1.0])`, `update(dt)`, `buildScanlines(entities)`, `render(renderer, entities, camera)`.
+* **`new FW.WEchoTrail(options)`**
+  * W-axis hyperplane afterimage trail capturing 3D cross-sectional wireframe slices as the camera traverses W.
+  * Options / Properties: `maxEchoes` (`10`), `maxVertsPerEcho` (`2048`), `wThreshold` (`0.25`), `echoLife` (`1.1`), `color` (`[0.45, 0.85, 1.0]`).
+  * Methods: `update(dt, camera, entities)`, `capture(camera, entities)`, `render(renderer, camera)`, `clear()`.
+* **`new FW.Grid4D(options)`**
+  * 4D reference spatial grid rendered with `gl.LINES` whose intensity and hue shift by W-distance from the camera.
+  * Options / Properties: `size` (`10`), `divisions` (`10`), `wLayers` (`3`), `wSpacing` (`1.5`), `y` (`-1.5`), `maxVertices`, `buffer`.
+  * Methods: `build(cameraW)`.
+* **`new FW.Particles4D(maxParticles = 2048)`**
+  * Zero-GC 4D particle system rendered with additive `gl.POINTS` when crossing the camera's W-hyperplane.
+  * Properties: `maxParticles`, `sliceThickness` (`1.2`), `activeCount`, `renderBuffer`.
+  * Methods: `spawn(x, y, z, w, vx, vy, vz, vw, life = 1.0, size = 0.12, color)`, `burst(origin, count = 48, speed = 3.0, color)`, `update(dt, damping)`, `buildRenderBuffer(cameraW)`.
+
+---
+
+### 5. 4D Camera, Controls & HUD Projector (`Camera4D`, `Projector`)
+
+* **`new FW.Camera4D(options)`**
+  * Manages 3D perspective/view, 6-plane 4D orientation (`Euler4D` / `Rotor4D`), hyperplane tilt, `projectionMode` (`'slice' | 'perspective4D'`), 4D camera shake, and damped 4D controls.
+  * Options / Properties: `position`, `target`, `up`, `rotation`, `rotor`, `projectionMode` (`'slice'`), `wFocalLength` (`3.5`), `fov` (`Math.PI / 3`), `aspect` (`16 / 9`), `near` (`0.1`), `far` (`200`), `w` (getter/setter for `position.w`).
+  * Methods: `getRotationMatrix()`, `getSliceNormal()`, `attachControls(input, options)` (`{ moveSpeed = 4.5, lookSensitivity = 0.0055, tiltSensitivity = 0.0045, wSpeed = 2.5, damping = 10.0, lookDistance = 5.0 }`), `detachControls()`, `shake4D(intensity, duration = 0.3)`, `update(dt)`, `getEffectivePosition()`, `getViewProjectionMatrix()`.
+* **`FW.Projector`**
+  * HUD projection bridge mapping 4D world coordinates to 2D screen pixels.
+  * Methods: `FW.Projector.toScreen(vec4, camera4D, width, height)` returning `{ x, y, z, w, dw, visible }`.
+
+---
+
+### 6. Game Loop, Physics, Gravity Wells, Audio & HUD (`Entity4D`, `Scene4D`, `Physics4D`, `GravityWell4D`, `Audio4D`, `WAxisRadar`, `DebugHUD4D`, `Tweens`, `Input4D`, `Game`)
+
+* **`new FW.Entity4D(polytope, material)`** *(alias: `FW.Mesh4D`, mixes in `FW.EventEmitter`)*
+  * 4D scene object with 4D transform, optional `rotor`, `velocity`, `collider`, and collision/trigger callbacks.
+  * Properties: `polytope`, `material`, `position`, `rotation`, `rotor`, `scale`, `velocity`, `visible`, `tag`, `collider`, `onCollision`, `onTrigger`.
+  * Methods: `getRotationMatrix()`.
+  * Events: `'collision'`, `'trigger'`, `'warpW'`.
+* **`new FW.Scene4D()`** *(mixes in `FW.EventEmitter`)*
+  * Manages entities, camera, grid, particles, W-Sonar, W-Echo, and W-Shadows.
+  * Properties: `entities`, `camera`, `grid`, `particles`, `sonar`, `echoTrail`, `showGrid`, `showWShadows`.
+  * Methods: `addObject(entity)`, `removeObject(entity)`, `onEnter(game)`, `onExit(game)`, `onUpdate(dt, game)`, `onRender(renderer)`, `dispose()`.
+  * Events: `'entityAdded'`, `'entityRemoved'`, `'enter'`, `'exit'`, `'update'`, `'render'`.
+* **`new FW.Physics4D(gravity)`**
+  * 4D physics engine with substepped gravity integration, `GravityWell4D` fields, impulse resolution, triggers, and 4D raycasting.
+  * Properties: `gravity` (`Vector4`, default `(0, -9.8, 0, 0)`), `gravityWells`.
+  * Methods: `addGravityWell(well)`, `removeGravityWell(well)`, `resolvePair(a, b)`, `step(entities, dt, substeps = 2)`, `raycast4D(originVec4, dirVec4, maxDistance, entities, ignoreEntity)` returning `{ entity, distance, point, normal, deltaW } | null`.
+  * Static Collider Factories: `FW.Physics4D.createHypersphereCollider(radius, mass = 1, restitution = 0.5, isTrigger = false)`, `FW.Physics4D.createAABB4DCollider(halfExtents, mass = 1, restitution = 0.4, isTrigger = false)`, `FW.Physics4D.createOBB4DCollider(halfExtents, mass = 1, restitution = 0.4, isTrigger = false)`.
+* **`new FW.GravityWell4D(options)`**
+  * 4D spatial force field supporting attraction, repulsion, and W-axis warping.
+  * Options / Properties: `position`, `strength` (`12.0`), `radius` (`8.0`), `minDistance` (`0.4`), `wWeight` (`1.5`), `mode` (`'attract' | 'repel' | 'warpW'`), `warpRadius` (`0.85`), `warpTargetW` (`0.0`), `enabled` (`true`).
+  * Methods: `apply(entities, dt)`.
+* **`new FW.Audio4D()`**
+  * Web Audio API 4D spatial synthesizer with $d_{4D}$ distance attenuation and $|\Delta W|$ lowpass filtering.
+  * Properties: `ctx`, `masterGain`, `maxDistance` (`24`), `wCutoffScale` (`1.8`).
+  * Methods: `unlock()`, `playTone4D(sourcePos, listenerCam, options)` (`{ freq = 440, duration = 0.25, type = 'sine', volume = 0.4 }`), `dispose()`.
+* **`new FW.WAxisRadar(canvas2D, options)`**
+  * 2D Canvas radar displaying entity W-coordinates relative to the camera.
+  * Options / Properties: `canvas`, `ctx`, `wRange` (`6.0`).
+  * Methods: `render(entities, camera4D)`.
+* **`new FW.DebugHUD4D(game, options)`**
+  * Lightweight overlay HUD displaying FPS, active tetrahedra, rendered triangles, 4D camera position, projection mode, and 6-plane angles.
+  * Options: `{ container = document.body, refreshInterval = 0.12 }`.
+  * Methods: `update(dtFrame)`, `setVisible(visible)`, `dispose()`.
+* **`new FW.Tweens()`**
+  * 4D property tweening engine.
+  * Static Easings (`FW.Tweens.Easings`): `linear`, `easeInQuad`, `easeOutQuad`, `easeInOutQuad`, `easeOutCubic`, `easeInOutCubic`, `easeOutBack`.
+  * Methods: `to(target, toProps, duration, options)` (`{ easing, onComplete }`), `update(dt)`, `clear()`.
+* **`new FW.Input4D(element = window)`**
+  * Unified keyboard, mouse drag, wheel W-axis, and touch input manager.
+  * Properties: `keys`, `pointerDown`, `pointerX`, `pointerY`, `deltaX`, `deltaY`, `wheelW`.
+  * Methods: `isDown(code)`, `getMoveVector4(out)`, `consumeDeltas()`, `dispose()`.
+* **`new FW.Game(canvas, options)`** *(mixes in `FW.EventEmitter`)*
+  * Fixed 60Hz update accumulator and variable render loop with scene stack, plugin hooks, resize handling, and full cleanup.
+  * Options: `{ gravity, autoResize = true, ...rendererOptions }`.
+  * Properties: `canvas`, `renderer`, `input`, `physics`, `audio`, `tweens`, `debugHUD`, `fixedDelta` (`1 / 60`).
+  * Methods: `enableDebugHUD(options)`, `resize()`, `getCurrentScene()`, `setScene(scene)`, `pushScene(scene)`, `popScene()`, `start()`, `stop()`, `dispose()`.
+  * Events: `'sceneEnter'`, `'start'`, `'stop'`.
 
 ---
 
