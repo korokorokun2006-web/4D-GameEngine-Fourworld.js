@@ -58,6 +58,13 @@
       pointer-events: none;
     }
 
+    .hud-btn-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
     .panel {
       background: rgba(6, 11, 24, 0.72);
       border: 1px solid rgba(56, 189, 248, 0.32);
@@ -144,7 +151,7 @@
     .w-legend span.sync { color: #a7f3d0; }
     .w-legend span.warm { color: #f472b6; }
 
-    .mute-btn {
+    .hud-action-btn {
       pointer-events: auto;
       background: rgba(6, 11, 24, 0.78);
       border: 1px solid rgba(56, 189, 248, 0.45);
@@ -161,17 +168,22 @@
       touch-action: manipulation;
     }
 
-    .mute-btn:hover {
+    .hud-action-btn:hover {
       background: rgba(14, 116, 144, 0.5);
     }
 
-    .mute-btn:active {
+    .hud-action-btn:active {
       transform: scale(0.95);
     }
 
-    .mute-btn.muted {
+    .hud-action-btn.muted {
       border-color: rgba(248, 113, 113, 0.55);
       color: #fca5a5;
+    }
+
+    .hud-action-btn.home-btn {
+      border-color: rgba(167, 243, 208, 0.45);
+      color: #a7f3d0;
     }
 
     /* Center Reticle & Stage Banner */
@@ -391,9 +403,9 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(circle at center, rgba(10, 20, 44, 0.78), rgba(3, 6, 14, 0.92));
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: radial-gradient(circle at center, rgba(10, 20, 44, 0.56), rgba(3, 6, 14, 0.78));
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
       padding: 20px;
     }
 
@@ -404,12 +416,12 @@
     .modal-card {
       width: 100%;
       max-width: 480px;
-      background: rgba(8, 14, 30, 0.92);
+      background: rgba(8, 14, 30, 0.88);
       border: 1.5px solid rgba(56, 189, 248, 0.5);
       border-radius: 18px;
       padding: 28px 24px;
       text-align: center;
-      box-shadow: 0 0 48px rgba(14, 165, 233, 0.25);
+      box-shadow: 0 0 48px rgba(14, 165, 233, 0.28);
       pointer-events: auto;
     }
 
@@ -459,6 +471,13 @@
       color: #e2e8f0;
     }
 
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
     .primary-btn {
       width: 100%;
       padding: 15px 24px;
@@ -481,6 +500,30 @@
     }
 
     .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-btn {
+      width: 100%;
+      padding: 12px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #e0f2fe;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease;
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(14, 116, 144, 0.45);
+    }
+
+    .secondary-btn:active {
       transform: scale(0.97);
     }
 
@@ -564,7 +607,10 @@
             <span class="cool">-ΔW 青</span> / <span class="sync">同位相 緑</span> / <span class="warm">+ΔW 赤</span>
           </div>
         </div>
-        <button type="button" id="muteBtn" class="mute-btn">🔊 ON</button>
+        <div class="hud-btn-row">
+          <button type="button" id="homeHudBtn" class="hud-action-btn home-btn">🏠 HOME</button>
+          <button type="button" id="muteBtn" class="hud-action-btn">🔊 ON</button>
+        </div>
       </div>
     </div>
 
@@ -599,7 +645,7 @@
     </div>
   </div>
 
-  <!-- Title Overlay -->
+  <!-- Title Overlay (Home Screen) -->
   <div id="titleOverlay" class="overlay-screen">
     <div class="modal-card">
       <div class="modal-badge">FOURWORLD.JS v4.0.0 // PURE 4D</div>
@@ -612,7 +658,9 @@
         <strong>PC操作:</strong> WASD / 矢印 (上下左右) ・ Q/E (前後) ・ <strong>R/F / ホイール (W軸シフト)</strong> ・ Space/Click (射撃) ・ <strong>Enter/Shift (W-Sonar)</strong> ・ M (ミュート)<br />
         <strong>スマホ:</strong> 左スティック (移動) ・ 右ボタン (W+ / W- / FIRE / SONAR)
       </div>
-      <button type="button" id="startBtn" class="primary-btn">START MISSION</button>
+      <div class="modal-actions">
+        <button type="button" id="startBtn" class="primary-btn">START MISSION</button>
+      </div>
     </div>
   </div>
 
@@ -635,7 +683,10 @@
           <div class="lbl">DESTROYED</div>
         </div>
       </div>
-      <button type="button" id="retryBtn" class="primary-btn">RETRY</button>
+      <div class="modal-actions">
+        <button type="button" id="retryBtn" class="primary-btn">RETRY</button>
+        <button type="button" id="homeOverBtn" class="secondary-btn">🏠 HOME / TITLE</button>
+      </div>
     </div>
   </div>
 
@@ -655,11 +706,13 @@
     const stageBannerTitle = document.getElementById('stageBannerTitle');
     const stageBannerSub = document.getElementById('stageBannerSub');
     const muteBtn = document.getElementById('muteBtn');
+    const homeHudBtn = document.getElementById('homeHudBtn');
 
     const titleOverlay = document.getElementById('titleOverlay');
     const gameOverOverlay = document.getElementById('gameOverOverlay');
     const startBtn = document.getElementById('startBtn');
     const retryBtn = document.getElementById('retryBtn');
+    const homeOverBtn = document.getElementById('homeOverBtn');
     const finalScoreEl = document.getElementById('finalScore');
     const finalStageEl = document.getElementById('finalStage');
     const finalKillsEl = document.getElementById('finalKills');
@@ -746,6 +799,41 @@
         this.setMuted(!this.muted);
       },
 
+      // UI Click / Start Sound
+      playUIClick(isStart) {
+        if (this.muted) return;
+        const ctx = this.ensureReady();
+        if (!ctx || ctx.state === 'suspended' || !game.audio.masterGain) return;
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          if (isStart) {
+            osc.frequency.setValueAtTime(523.25, now);
+            osc.frequency.setValueAtTime(783.99, now + 0.06);
+            osc.frequency.setValueAtTime(1046.5, now + 0.12);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(0.18, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+            osc.connect(gain);
+            gain.connect(game.audio.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.3);
+          } else {
+            osc.frequency.setValueAtTime(740, now);
+            osc.frequency.exponentialRampToValueAtTime(1180, now + 0.05);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(0.12, now + 0.008);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+            osc.connect(gain);
+            gain.connect(game.audio.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.08);
+          }
+        } catch (e) {}
+      },
+
       // 1. Player Laser Shot (880Hz -> 110Hz, 0.1s square/sawtooth sweep)
       playPlayerShot() {
         if (this.muted) return;
@@ -826,7 +914,6 @@
           filter.connect(masterEnv);
           masterEnv.connect(game.audio.masterGain);
 
-          // White noise burst
           if (this.noiseBuffer) {
             const noise = ctx.createBufferSource();
             noise.buffer = this.noiseBuffer;
@@ -839,7 +926,6 @@
             noise.stop(now + dur + 0.02);
           }
 
-          // Sub-bass sine impact
           const subOsc = ctx.createOscillator();
           const subGain = ctx.createGain();
           subOsc.type = 'sine';
@@ -914,7 +1000,7 @@
         if (!ctx || ctx.state === 'suspended' || !game.audio.masterGain) return;
         try {
           const now = ctx.currentTime;
-          const freqs = [155, 164]; // Dissonant minor second clash
+          const freqs = [155, 164];
           for (let i = 0; i < freqs.length; i++) {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
@@ -991,6 +1077,14 @@
         this.bgmTimerId = window.setInterval(() => {
           this._scheduleBGM();
         }, 40);
+      },
+
+      stopBGM() {
+        this.bgmRunning = false;
+        if (this.bgmTimerId !== null) {
+          window.clearInterval(this.bgmTimerId);
+          this.bgmTimerId = null;
+        }
       },
 
       _scheduleBGM() {
@@ -1117,6 +1211,19 @@
       castWShadow: false
     });
 
+    const matShowcase = new FW.Material4D({
+      baseColor: [0.32, 0.78, 1.0],
+      coolColor: [0.1, 0.55, 1.0],
+      warmColor: [1.0, 0.32, 0.68],
+      rimColor: [0.8, 0.96, 1.0],
+      rimIntensity: 1.8,
+      wRange: 2.2,
+      opacity: 0.9,
+      ghostRange: 5.0,
+      ghostOpacity: 0.32,
+      castWShadow: true
+    });
+
     const matScout = new FW.Material4D({
       baseColor: [0.35, 0.92, 0.65],
       coolColor: [0.12, 0.6, 1.0],
@@ -1241,11 +1348,25 @@
     const _boomColor = [1.0, 0.45, 0.75];
     const _dmgColor = [1.0, 0.25, 0.3];
 
+    // Title Screen Background 4D Showcase Entities (Tesseract + Orbiting 16-cell)
+    const showcaseCore = new FW.Entity4D(polyCruiser, matShowcase);
+    showcaseCore.position.set(0, 0.3, -2.5, 0);
+    showcaseCore.scale.set(2.1, 2.1, 2.1, 2.1);
+    showcaseCore.visible = true;
+    if (scene) scene.addObject(showcaseCore);
+
+    const showcaseSat = new FW.Entity4D(polyScout, matVanguard);
+    showcaseSat.position.set(3.2, 0.5, -2.5, 0.8);
+    showcaseSat.scale.set(1.1, 1.1, 1.1, 1.1);
+    showcaseSat.visible = true;
+    if (scene) scene.addObject(showcaseSat);
+
     // Player Entity
     const playerEntity = new FW.Entity4D(polyShip, matShip);
     playerEntity.tag = 'player';
     playerEntity.scale.set(0.75, 0.55, 1.15, 0.75);
     playerEntity.collider = FW.Physics4D.createHypersphereCollider(0.55, 1.0, 0.2, true);
+    playerEntity.visible = false;
     if (scene) scene.addObject(playerEntity);
 
     // Pre-allocated Object Pools (Zero-GC)
@@ -1408,9 +1529,12 @@
 
     function startMission() {
       safeAudioUnlock();
+      soundSystem.playUIClick(true);
       soundSystem.startBGM();
       clearAllPools();
+
       state.mode = STATE_PLAYING;
+      state.stage = 1;
       state.score = 0;
       state.kills = 0;
       state.hp = state.maxHp;
@@ -1420,6 +1544,9 @@
       state.invulnTimer = 0;
       state.stageTransitionTimer = 0;
       state.wheelWImpulse = 0;
+
+      showcaseCore.visible = false;
+      showcaseSat.visible = false;
 
       playerEntity.position.set(0, 0, 2.5, 0);
       playerEntity.velocity.set(0, 0, 0, 0);
@@ -1437,9 +1564,56 @@
       setupStage(1);
     }
 
+    function returnToHome() {
+      soundSystem.playUIClick(false);
+      soundSystem.stopBGM();
+      clearAllPools();
+
+      state.mode = STATE_TITLE;
+      state.stage = 1;
+      state.score = 0;
+      state.kills = 0;
+      state.hp = state.maxHp;
+      state.missionTime = 0;
+      state.stageKills = 0;
+      state.stageTarget = 6;
+      state.stageTransitionTimer = 0;
+      state.bannerTimer = 0;
+      state.fireCooldown = 0;
+      state.sonarCooldown = 0;
+      state.invulnTimer = 0;
+      state.wheelWImpulse = 0;
+
+      touchCtrl.fire = false;
+      touchCtrl.mouseFire = false;
+      touchCtrl.wUp = false;
+      touchCtrl.wDown = false;
+      touchCtrl.sonarQueued = false;
+      resetStick();
+
+      playerEntity.position.set(0, 0, 2.5, 0);
+      playerEntity.velocity.set(0, 0, 0, 0);
+      playerEntity.rotation.set(0, 0, 0, 0, 0, 0);
+      playerEntity.visible = false;
+
+      showcaseCore.visible = true;
+      showcaseSat.visible = true;
+
+      if (scene) {
+        if (scene.echoTrail) scene.echoTrail.clear();
+      }
+      stageBanner.classList.remove('visible');
+      reticle.classList.remove('locked');
+      gameOverOverlay.classList.add('hidden');
+      titleOverlay.classList.remove('hidden');
+      updateHUD();
+      if (radar && scene) radar.render(scene.entities, scene.camera);
+    }
+
     function triggerGameOver() {
       state.mode = STATE_GAMEOVER;
       playerEntity.visible = false;
+      soundSystem.stopBGM();
       finalScoreEl.textContent = String(state.score);
       finalStageEl.textContent = String(state.stage);
       finalKillsEl.textContent = String(state.kills);
@@ -1588,9 +1762,19 @@
       startMission();
     });
 
+    homeHudBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      returnToHome();
+    });
+
+    homeOverBtn.addEventListener('click', () => {
+      returnToHome();
+    });
+
     muteBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       soundSystem.toggleMute();
+      soundSystem.playUIClick(false);
     });
 
     canvas.addEventListener('mousedown', (e) => {
@@ -1736,9 +1920,23 @@
         }
 
         if (state.mode !== STATE_PLAYING) {
-          const t = performance.now() * 0.0005;
-          scene.camera.position.set(Math.sin(t) * 4.5, 1.8, 7.5, Math.sin(t * 0.7) * 1.1);
-          scene.camera.target.set(0, 0, -4, 0);
+          const t = performance.now() * 0.00055;
+          showcaseCore.rotation.xy += 0.35 * dt;
+          showcaseCore.rotation.xw += 0.55 * dt;
+          showcaseCore.rotation.yw += 0.4 * dt;
+          showcaseCore.rotation.zw += 0.3 * dt;
+
+          showcaseSat.position.set(
+            Math.cos(t * 1.4) * 3.4,
+            Math.sin(t * 0.9) * 1.4 + 0.3,
+            -2.5 + Math.sin(t * 1.4) * 2.2,
+            Math.sin(t * 1.1) * 1.2
+          );
+          showcaseSat.rotation.xw += 0.9 * dt;
+          showcaseSat.rotation.xy += 0.7 * dt;
+
+          scene.camera.position.set(Math.sin(t * 0.6) * 4.2, 1.8, 6.2, Math.sin(t * 0.7) * 0.85);
+          scene.camera.target.set(0, 0.2, -2.5, 0);
           return;
         }
 
