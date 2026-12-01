@@ -50,6 +50,14 @@
       pointer-events: none;
     }
 
+    .hud-top-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+    }
+
     .panel {
       background: rgba(6, 11, 24, 0.72);
       border: 1px solid rgba(56, 189, 248, 0.32);
@@ -135,6 +143,36 @@
     .w-legend span.cool { color: #38bdf8; }
     .w-legend span.sync { color: #a7f3d0; }
     .w-legend span.warm { color: #f472b6; }
+
+    .mute-btn {
+      pointer-events: auto;
+      background: rgba(6, 11, 24, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      transition: background 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+      touch-action: manipulation;
+    }
+
+    .mute-btn:hover {
+      background: rgba(14, 116, 144, 0.5);
+    }
+
+    .mute-btn:active {
+      transform: scale(0.95);
+    }
+
+    .mute-btn.muted {
+      border-color: rgba(248, 113, 113, 0.55);
+      color: #fca5a5;
+    }
 
     /* Center Reticle & Stage Banner */
     #reticle {
@@ -519,11 +557,14 @@
         </div>
       </div>
 
-      <div class="panel radar-panel">
-        <canvas id="wRadar" width="180" height="46"></canvas>
-        <div class="w-legend">
-          <span class="cool">-ΔW 青</span> / <span class="sync">同位相 緑</span> / <span class="warm">+ΔW 赤</span>
+      <div class="hud-top-right">
+        <div class="panel radar-panel">
+          <canvas id="wRadar" width="180" height="46"></canvas>
+          <div class="w-legend">
+            <span class="cool">-ΔW 青</span> / <span class="sync">同位相 緑</span> / <span class="warm">+ΔW 赤</span>
+          </div>
         </div>
+        <button type="button" id="muteBtn" class="mute-btn">🔊 ON</button>
       </div>
     </div>
 
@@ -554,7 +595,7 @@
     </div>
 
     <div class="pc-hint">
-      移動: WASD / 矢印 | 前後: Q/E | W軸移動: R/F | 射撃: Space / クリック | W-Sonar: Enter / Shift
+      移動: WASD / 矢印 | 前後: Q/E | W軸: R/F / ホイール | 射撃: Space / クリック | Sonar: Enter / Shift | 消音: M
     </div>
   </div>
 
@@ -568,7 +609,7 @@
         <strong>青いゴースト（-ΔW）</strong>と<strong>赤いゴースト（+ΔW）</strong>にW座標を合わせて撃破し、迫りくる4D弾幕をW軸回避でかわそう。
       </p>
       <div class="controls-box">
-        <strong>PC操作:</strong> WASD / 矢印 (上下左右) ・ Q/E (前後) ・ <strong>R/F (W軸シフト)</strong> ・ Space/Click (射撃) ・ <strong>Enter/Shift (W-Sonarスキャン)</strong><br />
+        <strong>PC操作:</strong> WASD / 矢印 (上下左右) ・ Q/E (前後) ・ <strong>R/F / ホイール (W軸シフト)</strong> ・ Space/Click (射撃) ・ <strong>Enter/Shift (W-Sonar)</strong> ・ M (ミュート)<br />
         <strong>スマホ:</strong> 左スティック (移動) ・ 右ボタン (W+ / W- / FIRE / SONAR)
       </div>
       <button type="button" id="startBtn" class="primary-btn">START MISSION</button>
@@ -613,6 +654,7 @@
     const stageBanner = document.getElementById('stageBanner');
     const stageBannerTitle = document.getElementById('stageBannerTitle');
     const stageBannerSub = document.getElementById('stageBannerSub');
+    const muteBtn = document.getElementById('muteBtn');
 
     const titleOverlay = document.getElementById('titleOverlay');
     const gameOverOverlay = document.getElementById('gameOverOverlay');
@@ -634,23 +676,375 @@
     let scene = null;
     let radar = null;
 
-    function safeAudioUnlock() {
-      try {
-        if (game && game.audio) game.audio.unlock();
-      } catch (e) {}
-    }
+    // =========================================================================
+    // ZERO-DEPENDENCY 4D SYNTH AUDIO & BGM ENGINE (Web Audio API + FW.Audio4D)
+    // =========================================================================
+    const soundSystem = {
+      muted: false,
+      noiseBuffer: null,
+      bgmGain: null,
+      bgmTimerId: null,
+      bgmRunning: false,
+      nextNoteTime: 0,
+      stepIndex: 0,
+      wShiftCooldown: 0,
+      // BPM 124 (16th-note step = 60 / 124 / 4 = ~0.12097s)
+      stepDuration: 60 / 124 / 4,
+      // A minor pentatonic sci-fi bass & arp frequencies
+      bassPattern: [110.0, 0, 110.0, 0, 130.81, 0, 98.0, 0, 110.0, 0, 110.0, 0, 146.83, 0, 130.81, 98.0],
+      arpPattern: [440.0, 523.25, 659.25, 783.99, 659.25, 523.25, 587.33, 440.0, 440.0, 659.25, 783.99, 880.0, 783.99, 659.25, 523.25, 587.33],
 
-    function playSound(pos, freq, duration, type, volume) {
-      try {
-        if (game && game.audio && scene && scene.camera) {
-          game.audio.playTone4D(pos, scene.camera, {
-            freq: freq,
-            duration: duration,
-            type: type || 'sine',
-            volume: volume !== undefined ? volume : 0.3
-          });
+      ensureReady() {
+        try {
+          if (!game || !game.audio) return null;
+          game.audio.unlock();
+          const ctx = game.audio.ctx;
+          if (!ctx) return null;
+          if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          if (game.audio.masterGain) {
+            game.audio.masterGain.gain.value = this.muted ? 0 : 0.6;
+          }
+          if (!this.noiseBuffer) {
+            const sampleRate = ctx.sampleRate || 44100;
+            const length = Math.floor(sampleRate * 0.6);
+            const buffer = ctx.createBuffer(1, length, sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < length; i++) {
+              data[i] = Math.random() * 2 - 1;
+            }
+            this.noiseBuffer = buffer;
+          }
+          if (!this.bgmGain && game.audio.masterGain) {
+            this.bgmGain = ctx.createGain();
+            this.bgmGain.gain.value = this.muted ? 0 : 0.12;
+            this.bgmGain.connect(game.audio.masterGain);
+          }
+          return ctx;
+        } catch (e) {
+          return null;
         }
-      } catch (e) {}
+      },
+
+      setMuted(mute) {
+        this.muted = !!mute;
+        try {
+          if (game && game.audio && game.audio.masterGain) {
+            game.audio.masterGain.gain.value = this.muted ? 0 : 0.6;
+          }
+          if (this.bgmGain) {
+            this.bgmGain.gain.value = this.muted ? 0 : 0.12;
+          }
+        } catch (e) {}
+        muteBtn.textContent = this.muted ? '🔇 OFF' : '🔊 ON';
+        muteBtn.classList.toggle('muted', this.muted);
+      },
+
+      toggleMute() {
+        this.ensureReady();
+        this.setMuted(!this.muted);
+      },
+
+      // 1. Player Laser Shot (880Hz -> 110Hz, 0.1s square/sawtooth sweep)
+      playPlayerShot() {
+        if (this.muted) return;
+        const ctx = this.ensureReady();
+        if (!ctx || ctx.state === 'suspended' || !game.audio.masterGain) return;
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.1);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(3400, now);
+          filter.frequency.exponentialRampToValueAtTime(600, now + 0.1);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.16, now + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(game.audio.masterGain);
+          osc.start(now);
+          osc.stop(now + 0.12);
+        } catch (e) {}
+      },
+
+      // 2. Enemy Shot via FW.Audio4D (4D distance attenuation + |ΔW| lowpass)
+      playEnemyShot4D(sourcePos) {
+        if (this.muted) return;
+        const ctx = this.ensureReady();
+        if (!ctx || ctx.state === 'suspended' || !scene || !scene.camera) return;
+        try {
+          game.audio.playTone4D(sourcePos, scene.camera, {
+            freq: 310,
+            duration: 0.14,
+            type: 'sawtooth',
+            volume: 0.18
+          });
+        } catch (e) {}
+      },
+
+      // 3. Enemy Destruction / Explosion (White Noise + Low Sine with 4D distance & |ΔW| lowpass)
+      playExplosion4D(sourcePos, enemyType) {
+        if (this.muted) return;
+        const ctx = this.ensureReady();
+        if (!ctx || ctx.state === 'suspended' || !scene || !scene.camera || !game.audio.masterGain) return;
+        try {
+          const cam = scene.camera;
+          const d4D = sourcePos.distanceTo(cam.position);
+          const maxDist = game.audio.maxDistance || 24;
+          if (d4D >= maxDist) return;
+
+          const attenRaw = Math.max(0, 1 - d4D / maxDist);
+          const atten = attenRaw * attenRaw * 0.45;
+          const deltaW = Math.abs(sourcePos.w - cam.w);
+          const wScale = game.audio.wCutoffScale || 1.8;
+          // Larger |ΔW| makes the explosion sound deeper & more muffled
+          const cutoff = Math.max(140, 14000 * Math.exp(-deltaW * wScale));
+
+          const now = ctx.currentTime;
+          const dur = 0.36 + (enemyType || 0) * 0.06;
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(cutoff, now);
+          filter.frequency.exponentialRampToValueAtTime(Math.max(100, cutoff * 0.25), now + dur);
+          filter.Q.value = 1.4;
+
+          const masterEnv = ctx.createGain();
+          masterEnv.gain.setValueAtTime(Math.max(0.0002, atten), now);
+          masterEnv.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+          filter.connect(masterEnv);
+          masterEnv.connect(game.audio.masterGain);
+
+          // White noise burst
+          if (this.noiseBuffer) {
+            const noise = ctx.createBufferSource();
+            noise.buffer = this.noiseBuffer;
+            const noiseGain = ctx.createGain();
+            noiseGain.gain.setValueAtTime(0.75, now);
+            noiseGain.gain.exponentialRampToValueAtTime(0.01, now + dur);
+            noise.connect(noiseGain);
+            noiseGain.connect(filter);
+            noise.start(now);
+            noise.stop(now + dur + 0.02);
+          }
+
+          // Sub-bass sine impact
+          const subOsc = ctx.createOscillator();
+          const subGain = ctx.createGain();
+          subOsc.type = 'sine';
+          subOsc.frequency.setValueAtTime(125, now);
+          subOsc.frequency.exponentialRampToValueAtTime(34, now + dur);
+          subGain.gain.setValueAtTime(0.85, now);
+          subGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          subOsc.connect(subGain);
+          subGain.connect(filter);
+          subOsc.start(now);
+          subOsc.stop(now + dur + 0.02);
+        } catch (e) {}
+      },
+
+      // 4. W-Axis Shift / Dimension Warp sound (soft sine/triangle sweep)
+      playWShift(direction) {
+        if (this.muted || this.wShiftCooldown > 0) return;
+        const ctx = this.ensureReady();
+        if (!ctx || ctx.state === 'suspended' || !game.audio.masterGain) return;
+        this.wShiftCooldown = 0.18;
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const startF = direction >= 0 ? 220 : 340;
+          const endF = direction >= 0 ? 360 : 190;
+          osc.frequency.setValueAtTime(startF, now);
+          osc.frequency.exponentialRampToValueAtTime(endF, now + 0.16);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.065, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
+
+          osc.connect(gain);
+          gain.connect(game.audio.masterGain);
+          osc.start(now);
+          osc.stop(now + 0.18);
+        } catch (e) {}
+      },
+
+      // 5. 4D Sonar Pulse (mystical echoing sine chime)
+      playSonarChime() {
+        if (this.muted) return;
+        const ctx = this.ensureReady();
+        if (!ctx || ctx.state === 'suspended' || !game.audio.masterGain) return;
+        try {
+          const now = ctx.currentTime;
+          const freqs = [523.25, 783.99, 1046.5];
+          for (let i = 0; i < freqs.length; i++) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const t0 = now + i * 0.085;
+            const vol = 0.14 * Math.pow(0.65, i);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freqs[i], t0);
+            gain.gain.setValueAtTime(0.0001, t0);
+            gain.gain.linearRampToValueAtTime(vol, t0 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.55);
+            osc.connect(gain);
+            gain.connect(game.audio.masterGain);
+            osc.start(t0);
+            osc.stop(t0 + 0.58);
+          }
+        } catch (e) {}
+      },
+
+      // 6. Player Hit & Game Over (dissonant / heavy descending synth)
+      playHit() {
+        if (this.muted) return;
+        const ctx = this.ensureReady();
+        if (!ctx || ctx.state === 'suspended' || !game.audio.masterGain) return;
+        try {
+          const now = ctx.currentTime;
+          const freqs = [155, 164]; // Dissonant minor second clash
+          for (let i = 0; i < freqs.length; i++) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freqs[i], now);
+            osc.frequency.exponentialRampToValueAtTime(52, now + 0.28);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+            osc.connect(gain);
+            gain.connect(game.audio.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.32);
+          }
+        } catch (e) {}
+      },
+
+      playGameOver() {
+        if (this.muted) return;
+        const ctx = this.ensureReady();
+        if (!ctx || ctx.state === 'suspended' || !game.audio.masterGain) return;
+        try {
+          const now = ctx.currentTime;
+          const notes = [220, 207.65, 164.81, 110];
+          for (let i = 0; i < notes.length; i++) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const t0 = now + i * 0.14;
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(notes[i], t0);
+            osc.frequency.exponentialRampToValueAtTime(notes[i] * 0.65, t0 + 0.32);
+            gain.gain.setValueAtTime(0.18, t0);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
+            osc.connect(gain);
+            gain.connect(game.audio.masterGain);
+            osc.start(t0);
+            osc.stop(t0 + 0.38);
+          }
+        } catch (e) {}
+      },
+
+      playStageClear() {
+        if (this.muted) return;
+        const ctx = this.ensureReady();
+        if (!ctx || ctx.state === 'suspended' || !game.audio.masterGain) return;
+        try {
+          const now = ctx.currentTime;
+          const notes = [440, 523.25, 659.25, 880];
+          for (let i = 0; i < notes.length; i++) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const t0 = now + i * 0.08;
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(notes[i], t0);
+            gain.gain.setValueAtTime(0.0001, t0);
+            gain.gain.linearRampToValueAtTime(0.16, t0 + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
+            osc.connect(gain);
+            gain.connect(game.audio.masterGain);
+            osc.start(t0);
+            osc.stop(t0 + 0.34);
+          }
+        } catch (e) {}
+      },
+
+      // 7. Synth BGM Scheduler (BPM 124)
+      startBGM() {
+        const ctx = this.ensureReady();
+        if (!ctx) return;
+        if (this.bgmRunning) return;
+        this.bgmRunning = true;
+        this.nextNoteTime = ctx.currentTime + 0.05;
+        this.stepIndex = 0;
+
+        this.bgmTimerId = window.setInterval(() => {
+          this._scheduleBGM();
+        }, 40);
+      },
+
+      _scheduleBGM() {
+        if (!this.bgmRunning || !game || !game.audio || !game.audio.ctx || !this.bgmGain) return;
+        const ctx = game.audio.ctx;
+        if (ctx.state !== 'running') return;
+
+        try {
+          while (this.nextNoteTime < ctx.currentTime + 0.14) {
+            const idx = this.stepIndex % 16;
+            const bassFreq = this.bassPattern[idx];
+            const arpFreq = this.arpPattern[idx];
+
+            if (bassFreq > 0) {
+              const bOsc = ctx.createOscillator();
+              const bFilt = ctx.createBiquadFilter();
+              const bGain = ctx.createGain();
+              bOsc.type = 'sawtooth';
+              bOsc.frequency.setValueAtTime(bassFreq, this.nextNoteTime);
+              bFilt.type = 'lowpass';
+              bFilt.frequency.setValueAtTime(420, this.nextNoteTime);
+              bGain.gain.setValueAtTime(0.0001, this.nextNoteTime);
+              bGain.gain.linearRampToValueAtTime(0.42, this.nextNoteTime + 0.012);
+              bGain.gain.exponentialRampToValueAtTime(0.001, this.nextNoteTime + this.stepDuration * 1.6);
+              bOsc.connect(bFilt);
+              bFilt.connect(bGain);
+              bGain.connect(this.bgmGain);
+              bOsc.start(this.nextNoteTime);
+              bOsc.stop(this.nextNoteTime + this.stepDuration * 1.7);
+            }
+
+            if (arpFreq > 0 && (idx % 2 === 0 || idx % 4 === 3)) {
+              const aOsc = ctx.createOscillator();
+              const aGain = ctx.createGain();
+              aOsc.type = 'triangle';
+              aOsc.frequency.setValueAtTime(arpFreq, this.nextNoteTime);
+              aGain.gain.setValueAtTime(0.0001, this.nextNoteTime);
+              aGain.gain.linearRampToValueAtTime(0.24, this.nextNoteTime + 0.008);
+              aGain.gain.exponentialRampToValueAtTime(0.001, this.nextNoteTime + this.stepDuration * 0.9);
+              aOsc.connect(aGain);
+              aGain.connect(this.bgmGain);
+              aOsc.start(this.nextNoteTime);
+              aOsc.stop(this.nextNoteTime + this.stepDuration * 0.95);
+            }
+
+            this.nextNoteTime += this.stepDuration;
+            this.stepIndex = (this.stepIndex + 1) % 16;
+          }
+        } catch (e) {}
+      }
+    };
+
+    function safeAudioUnlock() {
+      soundSystem.ensureReady();
     }
 
     function applyDprCapResize() {
@@ -823,7 +1217,8 @@
       invulnTimer: 0,
       spawnTimer: 0,
       wBound: 4.5,
-      radarTick: 0
+      radarTick: 0,
+      wheelWImpulse: 0
     };
 
     // Touch / Virtual Pad State
@@ -841,7 +1236,6 @@
 
     // Scratch Vectors (Zero-GC)
     const _vTmp1 = new FW.Vector4();
-    const _vTmp2 = new FW.Vector4();
     const _sonarColor = [0.2, 0.95, 1.0];
     const _hitColor = [0.3, 0.9, 1.0];
     const _boomColor = [1.0, 0.45, 0.75];
@@ -896,7 +1290,7 @@
         en.tag = 'enemy';
         en.collider = FW.Physics4D.createHypersphereCollider(0.75, 0, 0, true);
         en._active = false;
-        en._type = 0; // 0: Scout, 1: Cruiser, 2: Vanguard
+        en._type = 0;
         en._hp = 1;
         en._fireTimer = 0;
         en._phase = 0;
@@ -988,7 +1382,6 @@
       state.stageTarget = 5 + stageNum * 3;
       state.spawnTimer = 0.4;
 
-      // Configure GravityWell4D in Stage 3+ (or late Stage 2 after 40s)
       const activeWells = stageNum >= 3 ? (stageNum >= 5 ? 2 : 1) : 0;
       for (let i = 0; i < wells.length; i++) {
         const wItem = wells[i];
@@ -1015,6 +1408,7 @@
 
     function startMission() {
       safeAudioUnlock();
+      soundSystem.startBGM();
       clearAllPools();
       state.mode = STATE_PLAYING;
       state.score = 0;
@@ -1025,6 +1419,7 @@
       state.sonarCooldown = 0;
       state.invulnTimer = 0;
       state.stageTransitionTimer = 0;
+      state.wheelWImpulse = 0;
 
       playerEntity.position.set(0, 0, 2.5, 0);
       playerEntity.velocity.set(0, 0, 0, 0);
@@ -1049,7 +1444,7 @@
       finalStageEl.textContent = String(state.stage);
       finalKillsEl.textContent = String(state.kills);
       gameOverOverlay.classList.remove('hidden');
-      playSound(playerEntity.position, 110, 0.7, 'sawtooth', 0.45);
+      soundSystem.playGameOver();
     }
 
     function spawnEnemy() {
@@ -1062,11 +1457,10 @@
       }
       if (!slot || activeCount >= diff.maxConcurrent) return;
 
-      // Choose enemy type based on stage
       const roll = Math.random();
       let eType = 0;
-      if (state.stage >= 2 && roll > 0.72) eType = 2; // Vanguard (24-cell)
-      else if (roll > 0.42) eType = 1; // Cruiser (Tesseract)
+      if (state.stage >= 2 && roll > 0.72) eType = 2;
+      else if (roll > 0.42) eType = 1;
 
       slot._type = eType;
       if (eType === 0) {
@@ -1122,7 +1516,6 @@
         playerEntity.position.w
       );
 
-      // Subtle aim-assist toward nearest in-slice enemy within a narrow forward cone
       let dirX = 0, dirY = 0, dirZ = -1, dirW = 0;
       let bestScore = 999;
       for (let i = 0; i < enemies.length; i++) {
@@ -1149,7 +1542,7 @@
       const speed = 28.0;
       slot.velocity.set(dirX * speed, dirY * speed, dirZ * speed, dirW * speed);
       slot.rotation.set(0, 0, 0, 0, 0, 0);
-      playSound(slot.position, 760, 0.08, 'triangle', 0.22);
+      soundSystem.playPlayerShot();
     }
 
     function fireEnemyShot(en) {
@@ -1176,14 +1569,14 @@
 
       const spd = 8.5 + Math.min(7.5, state.stage * 0.9);
       slot.velocity.set(_vTmp1.x * spd, _vTmp1.y * spd, _vTmp1.z * spd, _vTmp1.w * spd);
-      playSound(en.position, 290, 0.14, 'sawtooth', 0.16);
+      soundSystem.playEnemyShot4D(en.position);
     }
 
     function triggerWSonar() {
       if (!scene || state.sonarCooldown > 0 || state.mode !== STATE_PLAYING) return;
       state.sonarCooldown = 1.6;
       scene.sonar.pulse(playerEntity.position, 11.5, 24.0, _sonarColor);
-      playSound(playerEntity.position, 520, 0.42, 'sine', 0.35);
+      soundSystem.playSonarChime();
     }
 
     // Button & Touch Events (Strict pointer-events isolation; preventDefault ONLY on canvas & stickZone)
@@ -1195,15 +1588,31 @@
       startMission();
     });
 
+    muteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      soundSystem.toggleMute();
+    });
+
     canvas.addEventListener('mousedown', (e) => {
+      safeAudioUnlock();
       if (state.mode === STATE_PLAYING && e.button === 0) {
-        safeAudioUnlock();
         touchCtrl.mouseFire = true;
       }
     });
     window.addEventListener('mouseup', () => {
       touchCtrl.mouseFire = false;
     });
+
+    canvas.addEventListener('wheel', (e) => {
+      safeAudioUnlock();
+      if (state.mode === STATE_PLAYING) {
+        const delta = Math.max(-1.5, Math.min(1.5, -e.deltaY * 0.008));
+        state.wheelWImpulse += delta;
+        if (Math.abs(delta) > 0.05) {
+          soundSystem.playWShift(delta);
+        }
+      }
+    }, { passive: true });
 
     canvas.addEventListener('touchstart', (e) => {
       e.preventDefault();
@@ -1301,6 +1710,10 @@
     });
 
     window.addEventListener('keydown', (e) => {
+      safeAudioUnlock();
+      if (e.code === 'KeyM' && !e.repeat) {
+        soundSystem.toggleMute();
+      }
       if (e.code === 'Enter' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
         if (state.mode === STATE_PLAYING) {
           touchCtrl.sonarQueued = true;
@@ -1311,6 +1724,10 @@
     // Main 60Hz Scene Update Loop (Zero-GC)
     if (scene) {
       scene.on('update', (dt) => {
+        if (soundSystem.wShiftCooldown > 0) {
+          soundSystem.wShiftCooldown = Math.max(0, soundSystem.wShiftCooldown - dt);
+        }
+
         if (state.bannerTimer > 0) {
           state.bannerTimer -= dt;
           if (state.bannerTimer <= 0) {
@@ -1318,7 +1735,6 @@
           }
         }
 
-        // Title / Game Over background idle camera
         if (state.mode !== STATE_PLAYING) {
           const t = performance.now() * 0.0005;
           scene.camera.position.set(Math.sin(t) * 4.5, 1.8, 7.5, Math.sin(t * 0.7) * 1.1);
@@ -1331,7 +1747,6 @@
         if (state.sonarCooldown > 0) state.sonarCooldown -= dt;
         if (state.invulnTimer > 0) state.invulnTimer -= dt;
 
-        // Stage Clear Transition Check
         if (state.stageTransitionTimer > 0) {
           state.stageTransitionTimer -= dt;
           if (state.stageTransitionTimer <= 0) {
@@ -1339,7 +1754,6 @@
           }
         }
 
-        // Player Movement Input (WASD/Arrows for X/Y, Q/E for Z, R/F for W + Virtual Controls)
         const inp = game.input;
         let moveX = (inp.isDown('KeyD') || inp.isDown('ArrowRight') ? 1 : 0) -
                     (inp.isDown('KeyA') || inp.isDown('ArrowLeft') ? 1 : 0) + touchCtrl.stickX;
@@ -1354,6 +1768,10 @@
         moveZ = Math.max(-1, Math.min(1, moveZ));
         moveW = Math.max(-1, Math.min(1, moveW));
 
+        if (Math.abs(moveW) > 0.1) {
+          soundSystem.playWShift(moveW);
+        }
+
         const speed3D = 8.8;
         const speedW = 3.6;
         const lerpK = 1 - Math.exp(-10 * dt);
@@ -1361,9 +1779,9 @@
         playerEntity.velocity.x += (moveX * speed3D - playerEntity.velocity.x) * lerpK;
         playerEntity.velocity.y += (moveY * speed3D - playerEntity.velocity.y) * lerpK;
         playerEntity.velocity.z += (moveZ * speed3D * 0.7 - playerEntity.velocity.z) * lerpK;
-        playerEntity.velocity.w += (moveW * speedW - playerEntity.velocity.w) * lerpK;
+        playerEntity.velocity.w += (moveW * speedW + state.wheelWImpulse * 6.0 - playerEntity.velocity.w) * lerpK;
+        state.wheelWImpulse *= Math.exp(-12 * dt);
 
-        // Clamp player arena bounds
         const p = playerEntity.position;
         if (p.x < -7.5) { p.x = -7.5; playerEntity.velocity.x = 0; }
         if (p.x > 7.5) { p.x = 7.5; playerEntity.velocity.x = 0; }
@@ -1374,13 +1792,11 @@
         if (p.w < -state.wBound) { p.w = -state.wBound; playerEntity.velocity.w = 0; }
         if (p.w > state.wBound) { p.w = state.wBound; playerEntity.velocity.w = 0; }
 
-        // Dynamic 4D banking rotation on player fighter
         playerEntity.rotation.xy = -playerEntity.velocity.x * 0.055;
         playerEntity.rotation.yz = playerEntity.velocity.y * 0.04;
         playerEntity.rotation.xw += playerEntity.velocity.w * 0.8 * dt;
         playerEntity.rotation.zw += 0.55 * dt;
 
-        // Chase Camera smoothly synced with player W
         scene.camera.position.set(
           p.x * 0.65,
           p.y * 0.65 + 1.35,
@@ -1394,7 +1810,6 @@
           p.w
         );
 
-        // Fire & Sonar
         if ((inp.isDown('Space') || touchCtrl.fire || touchCtrl.mouseFire) && state.fireCooldown <= 0) {
           state.fireCooldown = 0.15;
           firePlayerLaser();
@@ -1404,7 +1819,6 @@
           triggerWSonar();
         }
 
-        // Update Gravity Wells Visuals
         for (let i = 0; i < wells.length; i++) {
           const wItem = wells[i];
           if (!wItem.well.enabled) continue;
@@ -1416,7 +1830,6 @@
           wItem.entity.rotation.xy += 0.9 * dt;
         }
 
-        // Enemy Spawning
         if (state.stageTransitionTimer <= 0 && state.stageKills < state.stageTarget) {
           state.spawnTimer -= dt;
           if (state.spawnTimer <= 0) {
@@ -1425,7 +1838,6 @@
           }
         }
 
-        // Update Enemies & Reticle Lock Check
         let lockedOn = false;
         const diff = getDifficultyParams();
         for (let i = 0; i < enemies.length; i++) {
@@ -1438,26 +1850,22 @@
           en.position.z += (1.1 + state.stage * 0.16) * diff.speedMult * dt;
           en.position.w = en._baseW + Math.sin(en._phase * 1.1) * en._wAmp;
 
-          // 4D Polytope rotation
           en.rotation.xy += en._rotSpd * 0.7 * dt;
           en.rotation.xw += en._rotSpd * 0.9 * dt;
           en.rotation.yw += en._rotSpd * 0.6 * dt;
           en.rotation.zw += en._rotSpd * 0.8 * dt;
 
-          // Check lock indicator
           const dwP = Math.abs(en.position.w - p.w);
           if (dwP < 0.85 && Math.abs(en.position.x - p.x) < 1.3 && Math.abs(en.position.y - p.y) < 1.3) {
             lockedOn = true;
           }
 
-          // Enemy Firing
           en._fireTimer -= dt;
           if (en._fireTimer <= 0 && en.position.z < p.z - 2.0) {
             en._fireTimer = diff.fireInterval * (0.75 + Math.random() * 0.5);
             fireEnemyShot(en);
           }
 
-          // Enemy passes player or collides
           const d4 = en.position.distanceTo(p);
           if (d4 < 1.15 && state.invulnTimer <= 0) {
             en._active = false;
@@ -1466,7 +1874,7 @@
             state.invulnTimer = 0.65;
             scene.camera.shake4D(0.45, 0.35);
             scene.particles.burst(p, 36, 5.5, _dmgColor);
-            playSound(p, 150, 0.25, 'sawtooth', 0.4);
+            soundSystem.playHit();
             if (state.hp <= 0) {
               state.hp = 0;
               updateHUD();
@@ -1474,7 +1882,6 @@
               return;
             }
           } else if (en.position.z > p.z + 4.5) {
-            // Recycle enemy to back of arena if missed
             en._baseZ = -20 - Math.random() * 4;
             en.position.z = en._baseZ;
           }
@@ -1483,7 +1890,6 @@
         if (lockedOn) reticle.classList.add('locked');
         else reticle.classList.remove('locked');
 
-        // Update Player Bullets & 4D Hit Detection
         for (let i = 0; i < playerBullets.length; i++) {
           const b = playerBullets[i];
           if (!b._active) continue;
@@ -1523,24 +1929,32 @@
                 state.score += (en._type + 1) * 100 * state.stage;
                 scene.particles.burst(en.position, 42, 6.5, _boomColor);
                 scene.camera.shake4D(0.18, 0.16);
-                playSound(en.position, 240 + en._type * 90, 0.24, 'square', 0.32);
+                soundSystem.playExplosion4D(en.position, en._type);
 
                 if (state.stageKills >= state.stageTarget && state.stageTransitionTimer <= 0) {
                   state.hp = Math.min(state.maxHp, state.hp + 20);
                   state.stageTransitionTimer = 2.0;
                   showBanner('STAGE ' + state.stage + ' CLEAR!', 'SHIELD +20% // WARPING TO NEXT SECTOR', 2.0);
-                  playSound(p, 660, 0.45, 'triangle', 0.35);
+                  soundSystem.playStageClear();
                 }
               } else {
                 scene.particles.burst(b.position, 16, 4.0, _hitColor);
-                playSound(en.position, 480, 0.1, 'triangle', 0.22);
+                if (!soundSystem.muted) {
+                  try {
+                    game.audio.playTone4D(en.position, scene.camera, {
+                      freq: 520,
+                      duration: 0.09,
+                      type: 'triangle',
+                      volume: 0.22
+                    });
+                  } catch (e) {}
+                }
               }
               break;
             }
           }
         }
 
-        // Update Enemy Bullets & 4D Dodge Mechanics
         for (let i = 0; i < enemyBullets.length; i++) {
           const eb = enemyBullets[i];
           if (!eb._active) continue;
@@ -1555,7 +1969,6 @@
             continue;
           }
 
-          // Hit only if both 3D position AND W-axis coordinate match!
           const dw = Math.abs(eb.position.w - p.w);
           if (dw <= 0.72 && state.invulnTimer <= 0) {
             const dx = eb.position.x - p.x;
@@ -1569,7 +1982,7 @@
               state.invulnTimer = 0.45;
               scene.camera.shake4D(0.35, 0.25);
               scene.particles.burst(p, 28, 5.0, _dmgColor);
-              playSound(p, 140, 0.22, 'sawtooth', 0.38);
+              soundSystem.playHit();
 
               if (state.hp <= 0) {
                 state.hp = 0;
@@ -1581,7 +1994,6 @@
           }
         }
 
-        // Update HUD & W-Axis Radar (throttled to ~30Hz for mobile smoothness)
         state.radarTick += dt;
         if (state.radarTick >= 0.033) {
           state.radarTick = 0;
