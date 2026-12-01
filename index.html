@@ -2,312 +2,1594 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fourworld.js v4.0.0 - 4D Native WebGL Demo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>HYPERION-4D // 4D Space Action Shooter</title>
   <style>
     * {
       box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
       margin: 0;
       padding: 0;
-    }
-    html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #070a14;
+      background: #04060d;
       color: #e2e8f0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
-      user-select: none;
+      font-family: 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', system-ui, sans-serif;
     }
-    #gl-canvas {
+
+    #glCanvas {
       display: block;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
     }
-    #radar-wrap {
+
+    /* HUD Layer: strictly pointer-events: none */
+    #hud {
       position: fixed;
-      bottom: 16px;
+      inset: 0;
+      z-index: 100;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .panel {
+      background: rgba(6, 11, 24, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      border-radius: 10px;
+      padding: 8px 12px;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+
+    .stat-row {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: #7dd3fc;
+      opacity: 0.85;
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #f8fafc;
+      text-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+    }
+
+    .hp-bar-wrap {
+      margin-top: 6px;
+      width: 190px;
+      height: 8px;
+      background: rgba(15, 23, 42, 0.9);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    .hp-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #06b6d4, #38bdf8, #818cf8);
+      transition: width 0.12s ease-out;
+    }
+
+    .hp-bar-fill.low {
+      background: linear-gradient(90deg, #ef4444, #f97316);
+    }
+
+    .radar-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      pointer-events: none;
+    }
+
+    #wRadar {
+      width: 180px;
+      height: 46px;
+      border-radius: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(8, 13, 26, 0.8);
+    }
+
+    .w-legend {
+      font-size: 10px;
+      color: #94a3b8;
+      letter-spacing: 0.05em;
+    }
+
+    .w-legend span.cool { color: #38bdf8; }
+    .w-legend span.sync { color: #a7f3d0; }
+    .w-legend span.warm { color: #f472b6; }
+
+    /* Center Reticle & Stage Banner */
+    #reticle {
+      position: fixed;
       left: 50%;
+      top: 50%;
+      width: 34px;
+      height: 34px;
+      transform: translate(-50%, -50%);
+      border: 1.5px solid rgba(56, 189, 248, 0.65);
+      border-radius: 50%;
+      pointer-events: none;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+      transition: border-color 0.1s, transform 0.1s;
+    }
+
+    #reticle::before, #reticle::after {
+      content: '';
+      position: absolute;
+      background: rgba(125, 211, 252, 0.85);
+    }
+
+    #reticle::before {
+      left: 50%;
+      top: -6px;
+      width: 1.5px;
+      height: 10px;
       transform: translateX(-50%);
+    }
+
+    #reticle::after {
+      top: 50%;
+      left: -6px;
+      height: 1.5px;
+      width: 10px;
+      transform: translateY(-50%);
+    }
+
+    #reticle.locked {
+      border-color: #a7f3d0;
+      transform: translate(-50%, -50%) scale(1.18);
+      box-shadow: 0 0 18px rgba(167, 243, 208, 0.7);
+    }
+
+    #stageBanner {
+      position: fixed;
+      left: 50%;
+      top: 26%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.28s ease;
+    }
+
+    #stageBanner.visible {
+      opacity: 1;
+    }
+
+    #stageBannerTitle {
+      font-size: clamp(22px, 4.5vw, 38px);
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      color: #e0f2fe;
+      text-shadow: 0 0 24px rgba(56, 189, 248, 0.8);
+    }
+
+    #stageBannerSub {
+      margin-top: 6px;
+      font-size: clamp(12px, 2vw, 15px);
+      color: #7dd3fc;
+      letter-spacing: 0.08em;
+    }
+
+    /* Bottom Touch & Controls Area: parent is pointer-events: none */
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      width: 100%;
+      pointer-events: none;
+    }
+
+    .stick-wrap {
+      pointer-events: none;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 6px;
+    }
+
+    #stickZone {
+      width: 124px;
+      height: 124px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.45);
+      border: 1.5px solid rgba(56, 189, 248, 0.42);
+      position: relative;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    #stickKnob {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
+      border: 1.5px solid rgba(224, 242, 254, 0.85);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.55);
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
       pointer-events: none;
-      z-index: 100;
     }
-    #radar-canvas {
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      border-radius: 6px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
-    }
-    #controls-panel {
-      position: fixed;
-      top: 12px;
-      right: 12px;
-      width: 270px;
-      background: rgba(8, 12, 22, 0.85);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 8px;
-      padding: 12px;
-      font-size: 12px;
-      line-height: 1.5;
-      z-index: 100;
-      backdrop-filter: blur(6px);
-    }
-    #controls-panel h2 {
-      font-size: 13px;
-      color: #38bdf8;
-      margin-bottom: 8px;
-      border-bottom: 1px solid rgba(56, 189, 248, 0.25);
-      padding-bottom: 4px;
-    }
-    .btn-row {
+
+    .right-controls {
+      pointer-events: none;
       display: flex;
-      gap: 6px;
-      margin-top: 8px;
-      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 12px;
     }
-    button {
-      flex: 1;
-      padding: 6px 8px;
-      background: rgba(56, 189, 248, 0.15);
-      border: 1px solid rgba(56, 189, 248, 0.5);
-      color: #7dd3fc;
-      border-radius: 4px;
-      font-size: 11px;
+
+    .w-pad {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .action-pad {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .ctrl-btn {
+      pointer-events: auto;
+      border: 1.5px solid rgba(56, 189, 248, 0.55);
+      background: rgba(12, 20, 38, 0.72);
+      color: #e0f2fe;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      border-radius: 14px;
       cursor: pointer;
-      transition: background 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.08s ease, background 0.12s ease, box-shadow 0.12s ease;
+      touch-action: manipulation;
     }
-    button:hover {
-      background: rgba(56, 189, 248, 0.32);
+
+    .ctrl-btn:active, .ctrl-btn.active {
+      transform: scale(0.94);
+      background: rgba(14, 116, 144, 0.75);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.65);
     }
-    .key-hint {
-      color: #94a3b8;
+
+    .btn-w {
+      width: 64px;
+      height: 52px;
+      font-size: 14px;
+    }
+
+    .btn-w.warm {
+      border-color: rgba(244, 114, 182, 0.65);
+      color: #fbcfe8;
+    }
+
+    .btn-w.cool {
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #bae6fd;
+    }
+
+    .btn-sonar {
+      width: 78px;
+      height: 46px;
+      font-size: 12px;
+      border-color: rgba(52, 211, 153, 0.65);
+      color: #a7f3d0;
+    }
+
+    .btn-fire {
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      font-size: 15px;
+      background: radial-gradient(circle at 35% 35%, rgba(56, 189, 248, 0.45), rgba(14, 116, 144, 0.8));
+      border: 2px solid #7dd3fc;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.4);
+    }
+
+    .pc-hint {
+      position: fixed;
+      left: 50%;
+      bottom: 12px;
+      transform: translateX(-50%);
       font-size: 11px;
-      margin-top: 6px;
+      color: rgba(148, 163, 184, 0.8);
+      background: rgba(6, 11, 24, 0.58);
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      pointer-events: none;
+      white-space: nowrap;
     }
-    .key-hint b {
+
+    /* Overlay Screens (Title / Game Over): z-index: 9999; pointer-events: auto; */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(10, 20, 44, 0.78), rgba(3, 6, 14, 0.92));
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 20px;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 480px;
+      background: rgba(8, 14, 30, 0.92);
+      border: 1.5px solid rgba(56, 189, 248, 0.5);
+      border-radius: 18px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 0 48px rgba(14, 165, 233, 0.25);
+      pointer-events: auto;
+    }
+
+    .modal-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: clamp(26px, 5vw, 36px);
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      background: linear-gradient(135deg, #e0f2fe, #38bdf8, #f472b6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .modal-desc {
+      margin: 14px 0 18px;
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: #cbd5e1;
+    }
+
+    .controls-box {
+      text-align: left;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 12px;
+      line-height: 1.7;
+      color: #94a3b8;
+      margin-bottom: 22px;
+    }
+
+    .controls-box strong {
+      color: #e2e8f0;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 15px 24px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: #04101f;
+      background: linear-gradient(135deg, #7dd3fc, #38bdf8);
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.5);
+      transition: transform 0.1s ease, filter 0.15s ease;
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 18px 0 22px;
+    }
+
+    .result-cell {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 10px;
+      padding: 10px 6px;
+    }
+
+    .result-cell .val {
+      font-size: 20px;
+      font-weight: 800;
       color: #f8fafc;
+    }
+
+    .result-cell .lbl {
+      font-size: 10px;
+      color: #7dd3fc;
+      letter-spacing: 0.1em;
+      margin-top: 2px;
+    }
+
+    @media (max-width: 720px) {
+      .pc-hint {
+        display: none;
+      }
+      #wRadar {
+        width: 138px;
+        height: 40px;
+      }
+      .hp-bar-wrap {
+        width: 136px;
+      }
+      .stat-value {
+        font-size: 15px;
+      }
     }
   </style>
 </head>
 <body>
-  <canvas id="gl-canvas"></canvas>
+  <canvas id="glCanvas"></canvas>
 
-  <div id="controls-panel">
-    <h2>Fourworld.js 4D Sandbox</h2>
-    <div class="key-hint">
-      <b>WASD / 矢印</b>: 3D移動 (X/Z)<br>
-      <b>Space / Q</b>: 上昇 / 下降 (Y)<br>
-      <b>R / F or ホイール</b>: <b>W軸</b>移動 (4次元スライス)<br>
-      <b>マウスドラッグ</b>: 3D視点回転<br>
-      <b>Shift + ドラッグ / IJKL</b>: 4D超平面チルト (XW/YW)<br>
-      <b>P</b>: 投影モード切替 (Slice / Perspective4D)<br>
-      <b>Enter</b>: W-Sonar パルス発射
+  <div id="hud">
+    <div class="hud-top">
+      <div class="panel">
+        <div class="stat-row">
+          <div class="stat-item">
+            <span class="stat-label">STAGE</span>
+            <span class="stat-value" id="hudStage">1</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">SCORE</span>
+            <span class="stat-value" id="hudScore">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">LEFT</span>
+            <span class="stat-value" id="hudRemaining">6</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">W-POS</span>
+            <span class="stat-value" id="hudW">0.00</span>
+          </div>
+        </div>
+        <div class="hp-bar-wrap">
+          <div class="hp-bar-fill" id="hpFill"></div>
+        </div>
+      </div>
+
+      <div class="panel radar-panel">
+        <canvas id="wRadar" width="180" height="46"></canvas>
+        <div class="w-legend">
+          <span class="cool">-ΔW 青</span> / <span class="sync">同位相 緑</span> / <span class="warm">+ΔW 赤</span>
+        </div>
+      </div>
     </div>
-    <div class="btn-row">
-      <button id="btn-mode">Mode: Slice</button>
-      <button id="btn-sonar">W-Sonar [Enter]</button>
+
+    <div id="reticle"></div>
+
+    <div id="stageBanner">
+      <div id="stageBannerTitle">STAGE 1</div>
+      <div id="stageBannerSub">4D HYPERPLANE SYNCHRONIZED</div>
     </div>
-    <div class="btn-row">
-      <button id="btn-shadows">W-Shadows: ON</button>
-      <button id="btn-echo">W-Echo: ON</button>
+
+    <div class="hud-bottom">
+      <div class="stick-wrap">
+        <div id="stickZone">
+          <div id="stickKnob"></div>
+        </div>
+      </div>
+
+      <div class="right-controls">
+        <div class="w-pad">
+          <button type="button" class="ctrl-btn btn-w warm" id="btnWUp">W +</button>
+          <button type="button" class="ctrl-btn btn-w cool" id="btnWDown">W -</button>
+        </div>
+        <div class="action-pad">
+          <button type="button" class="ctrl-btn btn-sonar" id="btnSonar">SONAR</button>
+          <button type="button" class="ctrl-btn btn-fire" id="btnFire">FIRE</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pc-hint">
+      移動: WASD / 矢印 | 前後: Q/E | W軸移動: R/F | 射撃: Space / クリック | W-Sonar: Enter / Shift
     </div>
   </div>
 
-  <div id="radar-wrap">
-    <canvas id="radar-canvas" width="340" height="44"></canvas>
+  <!-- Title Overlay -->
+  <div id="titleOverlay" class="overlay-screen">
+    <div class="modal-card">
+      <div class="modal-badge">FOURWORLD.JS v4.0.0 // PURE 4D</div>
+      <h1 class="modal-title">HYPERION-4D</h1>
+      <p class="modal-desc">
+        第4の次元（W軸）を自在にシフトし、超空間に潜む4D多胞体を迎撃せよ。<br />
+        <strong>青いゴースト（-ΔW）</strong>と<strong>赤いゴースト（+ΔW）</strong>にW座標を合わせて撃破し、迫りくる4D弾幕をW軸回避でかわそう。
+      </p>
+      <div class="controls-box">
+        <strong>PC操作:</strong> WASD / 矢印 (上下左右) ・ Q/E (前後) ・ <strong>R/F (W軸シフト)</strong> ・ Space/Click (射撃) ・ <strong>Enter/Shift (W-Sonarスキャン)</strong><br />
+        <strong>スマホ:</strong> 左スティック (移動) ・ 右ボタン (W+ / W- / FIRE / SONAR)
+      </div>
+      <button type="button" id="startBtn" class="primary-btn">START MISSION</button>
+    </div>
   </div>
 
-  <!-- パス指定なし（同じフォルダ内の fourworld.js を直接読み込み） -->
+  <!-- Game Over Overlay -->
+  <div id="gameOverOverlay" class="overlay-screen hidden">
+    <div class="modal-card">
+      <div class="modal-badge">SIGNAL LOST IN 4D SPACE</div>
+      <h2 class="modal-title">MISSION FAILED</h2>
+      <div class="result-grid">
+        <div class="result-cell">
+          <div class="val" id="finalScore">0</div>
+          <div class="lbl">SCORE</div>
+        </div>
+        <div class="result-cell">
+          <div class="val" id="finalStage">1</div>
+          <div class="lbl">STAGE</div>
+        </div>
+        <div class="result-cell">
+          <div class="val" id="finalKills">0</div>
+          <div class="lbl">DESTROYED</div>
+        </div>
+      </div>
+      <button type="button" id="retryBtn" class="primary-btn">RETRY</button>
+    </div>
+  </div>
+
   <script type="module">
     import { FW } from './fourworld.js';
 
-    const glCanvas = document.getElementById('gl-canvas');
-    const radarCanvas = document.getElementById('radar-canvas');
+    // DOM Elements
+    const canvas = document.getElementById('glCanvas');
+    const radarCanvas = document.getElementById('wRadar');
+    const hudStage = document.getElementById('hudStage');
+    const hudScore = document.getElementById('hudScore');
+    const hudRemaining = document.getElementById('hudRemaining');
+    const hudW = document.getElementById('hudW');
+    const hpFill = document.getElementById('hpFill');
+    const reticle = document.getElementById('reticle');
+    const stageBanner = document.getElementById('stageBanner');
+    const stageBannerTitle = document.getElementById('stageBannerTitle');
+    const stageBannerSub = document.getElementById('stageBannerSub');
 
-    // ゲームエンジン初期化（無重力空間に設定）
-    const game = new FW.Game(glCanvas, {
-      gravity: new FW.Vector4(0, 0, 0, 0)
-    });
-    game.enableDebugHUD();
+    const titleOverlay = document.getElementById('titleOverlay');
+    const gameOverOverlay = document.getElementById('gameOverOverlay');
+    const startBtn = document.getElementById('startBtn');
+    const retryBtn = document.getElementById('retryBtn');
+    const finalScoreEl = document.getElementById('finalScore');
+    const finalStageEl = document.getElementById('finalStage');
+    const finalKillsEl = document.getElementById('finalKills');
 
-    const scene = new FW.Scene4D();
-    scene.showGrid = true;
-    scene.showWShadows = true;
-    scene.echoTrail = new FW.WEchoTrail({
-      maxEchoes: 8,
-      wThreshold: 0.25,
-      echoLife: 1.2
-    });
+    const stickZone = document.getElementById('stickZone');
+    const stickKnob = document.getElementById('stickKnob');
+    const btnWUp = document.getElementById('btnWUp');
+    const btnWDown = document.getElementById('btnWDown');
+    const btnFire = document.getElementById('btnFire');
+    const btnSonar = document.getElementById('btnSonar');
 
-    // カメラ位置と操作コントローラー設定
-    scene.camera.position.set(0, 1.8, 7.5, 0);
-    scene.camera.target.set(0, 0, 0, 0);
-    scene.camera.attachControls(game.input, {
-      moveSpeed: 5.5,
-      wSpeed: 3.0
-    });
+    // Engine & Scene Initialization (protected against WebGL/Audio issues)
+    let game = null;
+    let scene = null;
+    let radar = null;
 
-    // W軸レーダー初期化
-    const radar = new FW.WAxisRadar(radarCanvas, { wRange: 5.0 });
-
-    // マテリアル生成ヘルパー
-    function createMat(base, cool, warm, opacity = 0.92, ghostRange = 2.5) {
-      return new FW.Material4D({
-        baseColor: base,
-        coolColor: cool,
-        warmColor: warm,
-        rimColor: [0.75, 0.95, 1.0],
-        opacity,
-        ghostRange,
-        ghostOpacity: 0.22,
-        castWShadow: true
-      });
+    function safeAudioUnlock() {
+      try {
+        if (game && game.audio) game.audio.unlock();
+      } catch (e) {}
     }
 
-    // 1. 中央：テッセラクト（8胞体 / 超立方体） W = 0.0
-    const tesseract = new FW.Entity4D(
-      FW.Polytope.createTesseract(1.7),
-      createMat([0.25, 0.75, 1.0], [0.1, 0.4, 1.0], [1.0, 0.3, 0.6], 0.9, 3.0)
-    );
-    tesseract.position.set(0, 0, 0, 0);
-    scene.addObject(tesseract);
-
-    // 2. 左側：正24胞体（Icositetrachoron） W = -1.6
-    const cell24 = new FW.Entity4D(
-      FW.Polytope.createIcositetrachoron(1.6),
-      createMat([0.2, 0.9, 0.65], [0.1, 0.5, 0.9], [0.9, 0.8, 0.2], 0.92, 3.5)
-    );
-    cell24.position.set(-3.2, 0.2, -0.8, -1.6);
-    scene.addObject(cell24);
-
-    // 3. 右側：クリフォード・トーラス（4Dトーラス） W = +1.6
-    const torus4D = new FW.Entity4D(
-      FW.Polytope.createCliffordTorus(1.1, 1.1, 14, 14, 0.16),
-      createMat([0.95, 0.45, 0.75], [0.4, 0.3, 1.0], [1.0, 0.6, 0.2], 0.88, 3.5)
-    );
-    torus4D.position.set(3.2, 0.2, -0.8, 1.6);
-    scene.addObject(torus4D);
-
-    // 4. 奥側：次元モーフィング（5胞体 <-> 正600胞体） W = +0.7
-    const morpher = new FW.MorphPolytope4D(
-      FW.Polytope.createPentachoron(1.6),
-      FW.Polytope.createHexecontachoron(1.3),
-      { speed: 0.35, loop: true }
-    );
-    const morphEntity = new FW.Entity4D(
-      morpher.polytope,
-      createMat([0.75, 0.55, 1.0], [0.2, 0.6, 1.0], [1.0, 0.4, 0.5], 0.95, 3.5)
-    );
-    morphEntity.position.set(0, 0.5, -3.5, 0.7);
-    scene.addObject(morphEntity);
-
-    // 5. 手前下：ハイパースフィア（超球 S^3） W = -0.9
-    const hypersphere = new FW.Entity4D(
-      FW.Polytope.createHypersphere(1.0, 4),
-      createMat([1.0, 0.78, 0.25], [0.2, 0.8, 0.9], [1.0, 0.3, 0.3], 0.85, 3.0)
-    );
-    hypersphere.position.set(0, -0.8, 2.5, -0.9);
-    scene.addObject(hypersphere);
-
-    // 4D空間パーティクルを散布
-    for (let i = 0; i < 180; i++) {
-      scene.particles.spawn(
-        (Math.random() - 0.5) * 14,
-        (Math.random() - 0.5) * 8,
-        (Math.random() - 0.5) * 14,
-        (Math.random() - 0.5) * 6,
-        0, 0, 0, 0,
-        999999,
-        0.09,
-        [0.4, 0.85, 1.0]
-      );
-    }
-
-    // W-Sonar 発射関数
-    function fireSonar() {
-      scene.sonar.pulse(scene.camera.position, 7.5, 16.0, [0.25, 0.95, 1.0]);
-      scene.particles.burst(scene.camera.position, 36, 3.5, [0.3, 0.9, 1.0]);
-      game.audio.playTone4D(scene.camera.position, scene.camera, {
-        freq: 520,
-        duration: 0.35,
-        type: 'triangle',
-        volume: 0.35
-      });
-    }
-
-    // UIボタン連携
-    const btnMode = document.getElementById('btn-mode');
-    const btnSonar = document.getElementById('btn-sonar');
-    const btnShadows = document.getElementById('btn-shadows');
-    const btnEcho = document.getElementById('btn-echo');
-
-    function toggleProjectionMode() {
-      const cam = scene.camera;
-      cam.projectionMode = cam.projectionMode === 'slice' ? 'perspective4D' : 'slice';
-      btnMode.textContent = cam.projectionMode === 'slice' ? 'Mode: Slice' : 'Mode: Persp4D';
-    }
-
-    btnMode.addEventListener('click', toggleProjectionMode);
-    btnSonar.addEventListener('click', fireSonar);
-
-    btnShadows.addEventListener('click', () => {
-      scene.showWShadows = !scene.showWShadows;
-      btnShadows.textContent = `W-Shadows: ${scene.showWShadows ? 'ON' : 'OFF'}`;
-    });
-
-    let echoEnabled = true;
-    const savedEchoTrail = scene.echoTrail;
-    btnEcho.addEventListener('click', () => {
-      echoEnabled = !echoEnabled;
-      scene.echoTrail = echoEnabled ? savedEchoTrail : null;
-      if (!echoEnabled) savedEchoTrail.clear();
-      btnEcho.textContent = `W-Echo: ${echoEnabled ? 'ON' : 'OFF'}`;
-    });
-
-    let keyCooldown = 0;
-
-    // 毎フレームの4D回転・アニメーション更新
-    scene.on('update', (dt) => {
-      // 4次元特有の2重回転（XW, YW, ZW面を含む6平面回転）
-      tesseract.rotation.xw += 0.55 * dt;
-      tesseract.rotation.yz += 0.35 * dt;
-
-      cell24.rotation.yw += 0.6 * dt;
-      cell24.rotation.xz += 0.4 * dt;
-
-      torus4D.rotation.zw += 0.7 * dt;
-      torus4D.rotation.xy += 0.3 * dt;
-
-      morpher.update(dt);
-      morphEntity.rotation.xw += 0.45 * dt;
-      morphEntity.rotation.zw -= 0.35 * dt;
-
-      hypersphere.rotation.yw -= 0.5 * dt;
-
-      // ショートカットキー判定
-      if (keyCooldown > 0) keyCooldown -= dt;
-      if (keyCooldown <= 0) {
-        if (game.input.isDown('KeyP')) {
-          toggleProjectionMode();
-          keyCooldown = 0.25;
+    function playSound(pos, freq, duration, type, volume) {
+      try {
+        if (game && game.audio && scene && scene.camera) {
+          game.audio.playTone4D(pos, scene.camera, {
+            freq: freq,
+            duration: duration,
+            type: type || 'sine',
+            volume: volume !== undefined ? volume : 0.3
+          });
         }
-        if (game.input.isDown('Enter')) {
-          fireSonar();
-          keyCooldown = 0.25;
+      } catch (e) {}
+    }
+
+    function applyDprCapResize() {
+      if (!game || !scene) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+      const cw = canvas.clientWidth || window.innerWidth || 800;
+      const ch = canvas.clientHeight || window.innerHeight || 600;
+      const w = Math.max(1, Math.floor(cw * dpr));
+      const h = Math.max(1, Math.floor(ch * dpr));
+      game.renderer.setSize(w, h);
+      scene.camera.aspect = cw / Math.max(1, ch);
+    }
+
+    // Initialize Fourworld.js v4.0.0
+    try {
+      game = new FW.Game(canvas, {
+        gravity: new FW.Vector4(0, 0, 0, 0),
+        autoResize: false,
+        antialias: (window.devicePixelRatio || 1) <= 1.5,
+        clearColor: [0.02, 0.03, 0.07, 1.0],
+        maxTriangles: 16384
+      });
+
+      scene = new FW.Scene4D();
+      scene.showGrid = true;
+      scene.showWShadows = true;
+      scene.grid = new FW.Grid4D({
+        size: 26,
+        divisions: 12,
+        wLayers: 3,
+        wSpacing: 1.5,
+        y: -3.6
+      });
+      scene.echoTrail = new FW.WEchoTrail({
+        maxEchoes: 6,
+        maxVertsPerEcho: 1024,
+        wThreshold: 0.45,
+        echoLife: 0.65,
+        color: [0.3, 0.85, 1.0]
+      });
+
+      game.setScene(scene);
+      radar = new FW.WAxisRadar(radarCanvas, { wRange: 5.5 });
+      applyDprCapResize();
+      window.addEventListener('resize', applyDprCapResize, { passive: true });
+      game.start();
+    } catch (e) {
+      console.error('Fourworld initialization error:', e);
+    }
+
+    // Shared Polytopes (Pre-built once for Zero-GC)
+    const polyShip = FW.Polytope.createPentachoron(0.95);
+    const polyScout = FW.Polytope.createHexadecachoron(0.85);
+    const polyCruiser = FW.Polytope.createTesseract(1.05);
+    const polyVanguard = FW.Polytope.createIcositetrachoron(0.95);
+    const polyLaser = FW.Polytope.createPentachoron(0.38);
+    const polyEnemyShot = FW.Polytope.createHexadecachoron(0.32);
+    const polyWell = FW.Polytope.createHypersphere(0.85, 3);
+
+    // Materials
+    const matShip = new FW.Material4D({
+      baseColor: [0.28, 0.85, 1.0],
+      coolColor: [0.1, 0.6, 1.0],
+      warmColor: [0.95, 0.45, 0.85],
+      rimColor: [0.85, 0.98, 1.0],
+      rimIntensity: 1.6,
+      wRange: 2.0,
+      opacity: 0.96,
+      ghostRange: 0,
+      castWShadow: false
+    });
+
+    const matScout = new FW.Material4D({
+      baseColor: [0.35, 0.92, 0.65],
+      coolColor: [0.12, 0.6, 1.0],
+      warmColor: [1.0, 0.28, 0.58],
+      rimColor: [0.7, 1.0, 0.9],
+      rimIntensity: 1.4,
+      wRange: 2.5,
+      opacity: 0.95,
+      ghostRange: 5.5,
+      ghostOpacity: 0.28,
+      castWShadow: true
+    });
+
+    const matCruiser = new FW.Material4D({
+      baseColor: [0.95, 0.72, 0.25],
+      coolColor: [0.15, 0.58, 1.0],
+      warmColor: [1.0, 0.24, 0.52],
+      rimColor: [1.0, 0.9, 0.6],
+      rimIntensity: 1.45,
+      wRange: 2.5,
+      opacity: 0.95,
+      ghostRange: 5.5,
+      ghostOpacity: 0.3,
+      castWShadow: true
+    });
+
+    const matVanguard = new FW.Material4D({
+      baseColor: [0.78, 0.42, 1.0],
+      coolColor: [0.1, 0.65, 1.0],
+      warmColor: [1.0, 0.22, 0.65],
+      rimColor: [0.95, 0.75, 1.0],
+      rimIntensity: 1.65,
+      wRange: 2.5,
+      opacity: 0.95,
+      ghostRange: 5.8,
+      ghostOpacity: 0.3,
+      castWShadow: true
+    });
+
+    const matLaser = new FW.Material4D({
+      baseColor: [0.4, 0.95, 1.0],
+      coolColor: [0.2, 0.7, 1.0],
+      warmColor: [0.9, 0.5, 1.0],
+      rimColor: [1.0, 1.0, 1.0],
+      rimIntensity: 2.0,
+      wRange: 1.8,
+      opacity: 0.95,
+      ghostRange: 2.5,
+      ghostOpacity: 0.22,
+      castWShadow: false
+    });
+
+    const matEnemyShot = new FW.Material4D({
+      baseColor: [1.0, 0.32, 0.42],
+      coolColor: [0.15, 0.65, 1.0],
+      warmColor: [1.0, 0.25, 0.65],
+      rimColor: [1.0, 0.8, 0.85],
+      rimIntensity: 1.8,
+      wRange: 2.2,
+      opacity: 0.94,
+      ghostRange: 4.8,
+      ghostOpacity: 0.25,
+      castWShadow: true
+    });
+
+    const matWell = new FW.Material4D({
+      baseColor: [0.55, 0.25, 0.95],
+      coolColor: [0.18, 0.45, 1.0],
+      warmColor: [0.98, 0.2, 0.75],
+      rimColor: [0.85, 0.65, 1.0],
+      rimIntensity: 2.1,
+      wRange: 2.8,
+      opacity: 0.78,
+      ghostRange: 6.0,
+      ghostOpacity: 0.28,
+      castWShadow: false
+    });
+
+    // Game State
+    const STATE_TITLE = 0;
+    const STATE_PLAYING = 1;
+    const STATE_GAMEOVER = 2;
+
+    const state = {
+      mode: STATE_TITLE,
+      stage: 1,
+      score: 0,
+      kills: 0,
+      hp: 100,
+      maxHp: 100,
+      missionTime: 0,
+      stageKills: 0,
+      stageTarget: 6,
+      stageTransitionTimer: 0,
+      bannerTimer: 0,
+      fireCooldown: 0,
+      sonarCooldown: 0,
+      invulnTimer: 0,
+      spawnTimer: 0,
+      wBound: 4.5,
+      radarTick: 0
+    };
+
+    // Touch / Virtual Pad State
+    const touchCtrl = {
+      stickActive: false,
+      stickId: -1,
+      stickX: 0,
+      stickY: 0,
+      wUp: false,
+      wDown: false,
+      fire: false,
+      mouseFire: false,
+      sonarQueued: false
+    };
+
+    // Scratch Vectors (Zero-GC)
+    const _vTmp1 = new FW.Vector4();
+    const _vTmp2 = new FW.Vector4();
+    const _sonarColor = [0.2, 0.95, 1.0];
+    const _hitColor = [0.3, 0.9, 1.0];
+    const _boomColor = [1.0, 0.45, 0.75];
+    const _dmgColor = [1.0, 0.25, 0.3];
+
+    // Player Entity
+    const playerEntity = new FW.Entity4D(polyShip, matShip);
+    playerEntity.tag = 'player';
+    playerEntity.scale.set(0.75, 0.55, 1.15, 0.75);
+    playerEntity.collider = FW.Physics4D.createHypersphereCollider(0.55, 1.0, 0.2, true);
+    if (scene) scene.addObject(playerEntity);
+
+    // Pre-allocated Object Pools (Zero-GC)
+    const MAX_PLAYER_BULLETS = 36;
+    const MAX_ENEMY_BULLETS = 56;
+    const MAX_ENEMIES = 18;
+    const MAX_WELLS = 2;
+
+    const playerBullets = [];
+    const enemyBullets = [];
+    const enemies = [];
+    const wells = [];
+
+    if (scene) {
+      for (let i = 0; i < MAX_PLAYER_BULLETS; i++) {
+        const b = new FW.Entity4D(polyLaser, matLaser);
+        b.visible = false;
+        b.tag = 'pBullet';
+        b.scale.set(0.35, 0.35, 1.35, 0.55);
+        b.collider = FW.Physics4D.createHypersphereCollider(0.32, 0.2, 0, true);
+        b._active = false;
+        b._life = 0;
+        scene.addObject(b);
+        playerBullets.push(b);
+      }
+
+      for (let i = 0; i < MAX_ENEMY_BULLETS; i++) {
+        const eb = new FW.Entity4D(polyEnemyShot, matEnemyShot);
+        eb.visible = false;
+        eb.tag = 'eBullet';
+        eb.scale.set(0.5, 0.5, 0.5, 0.5);
+        eb.collider = FW.Physics4D.createHypersphereCollider(0.28, 0.2, 0, true);
+        eb._active = false;
+        eb._life = 0;
+        scene.addObject(eb);
+        enemyBullets.push(eb);
+      }
+
+      for (let i = 0; i < MAX_ENEMIES; i++) {
+        const en = new FW.Entity4D(polyScout, matScout);
+        en.visible = false;
+        en.tag = 'enemy';
+        en.collider = FW.Physics4D.createHypersphereCollider(0.75, 0, 0, true);
+        en._active = false;
+        en._type = 0; // 0: Scout, 1: Cruiser, 2: Vanguard
+        en._hp = 1;
+        en._fireTimer = 0;
+        en._phase = 0;
+        en._baseX = 0;
+        en._baseY = 0;
+        en._baseZ = -14;
+        en._baseW = 0;
+        en._wAmp = 0.5;
+        en._wSpeed = 0.8;
+        en._rotSpd = 1.0;
+        scene.addObject(en);
+        enemies.push(en);
+      }
+
+      for (let i = 0; i < MAX_WELLS; i++) {
+        const wellObj = new FW.GravityWell4D({
+          position: new FW.Vector4(0, 0, -10, 0),
+          strength: 7.5,
+          radius: 9.0,
+          minDistance: 1.2,
+          wWeight: 1.4,
+          mode: 'attract',
+          enabled: false
+        });
+        const wellEnt = new FW.Entity4D(polyWell, matWell);
+        wellEnt.visible = false;
+        wellEnt.tag = 'well';
+        wellEnt.scale.set(0.9, 0.9, 0.9, 0.9);
+        game.physics.addGravityWell(wellObj);
+        scene.addObject(wellEnt);
+        wells.push({ well: wellObj, entity: wellEnt, phase: i * Math.PI });
+      }
+    }
+
+    function showBanner(title, sub, duration) {
+      stageBannerTitle.textContent = title;
+      stageBannerSub.textContent = sub;
+      stageBanner.classList.add('visible');
+      state.bannerTimer = duration || 2.2;
+    }
+
+    function updateHUD() {
+      hudStage.textContent = String(state.stage);
+      hudScore.textContent = String(state.score);
+      const left = Math.max(0, state.stageTarget - state.stageKills);
+      hudRemaining.textContent = String(left);
+      hudW.textContent = (playerEntity.position.w >= 0 ? '+' : '') + playerEntity.position.w.toFixed(2);
+      const pct = Math.max(0, Math.min(100, (state.hp / state.maxHp) * 100));
+      hpFill.style.width = pct + '%';
+      if (pct <= 30) hpFill.classList.add('low');
+      else hpFill.classList.remove('low');
+    }
+
+    function clearAllPools() {
+      for (let i = 0; i < playerBullets.length; i++) {
+        playerBullets[i]._active = false;
+        playerBullets[i].visible = false;
+        playerBullets[i].velocity.set(0, 0, 0, 0);
+      }
+      for (let i = 0; i < enemyBullets.length; i++) {
+        enemyBullets[i]._active = false;
+        enemyBullets[i].visible = false;
+        enemyBullets[i].velocity.set(0, 0, 0, 0);
+      }
+      for (let i = 0; i < enemies.length; i++) {
+        enemies[i]._active = false;
+        enemies[i].visible = false;
+      }
+      for (let i = 0; i < wells.length; i++) {
+        wells[i].well.enabled = false;
+        wells[i].entity.visible = false;
+      }
+    }
+
+    function getDifficultyParams() {
+      const introFactor = state.missionTime < 40 ? (0.65 + 0.35 * (state.missionTime / 40)) : 1.0;
+      const stg = state.stage - 1;
+      const wSpread = Math.min(4.0, (state.missionTime < 40 ? 0.8 : 1.2) + stg * 0.65);
+      const maxConcurrent = Math.min(MAX_ENEMIES, Math.floor((3 + stg * 2) * (state.missionTime < 25 ? 0.8 : 1.0)));
+      const speedMult = (0.7 + stg * 0.18) * introFactor;
+      const fireInterval = Math.max(0.75, (2.6 - stg * 0.25) / introFactor);
+      const rotMult = (0.75 + stg * 0.22) * introFactor;
+      return { wSpread, maxConcurrent, speedMult, fireInterval, rotMult };
+    }
+
+    function setupStage(stageNum) {
+      state.stage = stageNum;
+      state.stageKills = 0;
+      state.stageTarget = 5 + stageNum * 3;
+      state.spawnTimer = 0.4;
+
+      // Configure GravityWell4D in Stage 3+ (or late Stage 2 after 40s)
+      const activeWells = stageNum >= 3 ? (stageNum >= 5 ? 2 : 1) : 0;
+      for (let i = 0; i < wells.length; i++) {
+        const wItem = wells[i];
+        if (i < activeWells) {
+          wItem.well.enabled = true;
+          wItem.entity.visible = true;
+          const side = i === 0 ? -3.2 : 3.2;
+          const wOff = i === 0 ? -1.1 : 1.1;
+          wItem.well.position.set(side, (i === 0 ? 1.0 : -1.0), -11.5 - i * 3.0, wOff);
+          wItem.well.strength = 6.5 + stageNum * 0.8;
+          wItem.entity.position.copy(wItem.well.position);
+        } else {
+          wItem.well.enabled = false;
+          wItem.entity.visible = false;
+        }
+      }
+
+      const subText = activeWells > 0
+        ? 'WARNING: 4D GRAVITY WELL DETECTED'
+        : (stageNum === 1 ? '40s INTRO CALIBRATION ACTIVE' : 'W-SPREAD & HOSTILE VELOCITY INCREASED');
+      showBanner('STAGE ' + stageNum, subText, 2.3);
+      updateHUD();
+    }
+
+    function startMission() {
+      safeAudioUnlock();
+      clearAllPools();
+      state.mode = STATE_PLAYING;
+      state.score = 0;
+      state.kills = 0;
+      state.hp = state.maxHp;
+      state.missionTime = 0;
+      state.fireCooldown = 0;
+      state.sonarCooldown = 0;
+      state.invulnTimer = 0;
+      state.stageTransitionTimer = 0;
+
+      playerEntity.position.set(0, 0, 2.5, 0);
+      playerEntity.velocity.set(0, 0, 0, 0);
+      playerEntity.rotation.set(0, 0, 0, 0, 0, 0);
+      playerEntity.visible = true;
+
+      if (scene) {
+        if (scene.echoTrail) scene.echoTrail.clear();
+        scene.camera.position.set(0, 1.4, 8.2, 0);
+        scene.camera.target.set(0, 0, -6.0, 0);
+      }
+
+      titleOverlay.classList.add('hidden');
+      gameOverOverlay.classList.add('hidden');
+      setupStage(1);
+    }
+
+    function triggerGameOver() {
+      state.mode = STATE_GAMEOVER;
+      playerEntity.visible = false;
+      finalScoreEl.textContent = String(state.score);
+      finalStageEl.textContent = String(state.stage);
+      finalKillsEl.textContent = String(state.kills);
+      gameOverOverlay.classList.remove('hidden');
+      playSound(playerEntity.position, 110, 0.7, 'sawtooth', 0.45);
+    }
+
+    function spawnEnemy() {
+      const diff = getDifficultyParams();
+      let slot = null;
+      let activeCount = 0;
+      for (let i = 0; i < enemies.length; i++) {
+        if (enemies[i]._active) activeCount++;
+        else if (!slot) slot = enemies[i];
+      }
+      if (!slot || activeCount >= diff.maxConcurrent) return;
+
+      // Choose enemy type based on stage
+      const roll = Math.random();
+      let eType = 0;
+      if (state.stage >= 2 && roll > 0.72) eType = 2; // Vanguard (24-cell)
+      else if (roll > 0.42) eType = 1; // Cruiser (Tesseract)
+
+      slot._type = eType;
+      if (eType === 0) {
+        slot.polytope = polyScout;
+        slot.material = matScout;
+        slot.scale.set(0.9, 0.9, 0.9, 0.9);
+        slot._hp = 1;
+      } else if (eType === 1) {
+        slot.polytope = polyCruiser;
+        slot.material = matCruiser;
+        slot.scale.set(1.0, 1.0, 1.0, 1.0);
+        slot._hp = 2 + Math.floor(state.stage / 3);
+      } else {
+        slot.polytope = polyVanguard;
+        slot.material = matVanguard;
+        slot.scale.set(1.05, 1.05, 1.05, 1.05);
+        slot._hp = 3 + Math.floor(state.stage / 2);
+      }
+
+      slot._active = true;
+      slot.visible = true;
+      slot._baseX = (Math.random() * 2 - 1) * 6.5;
+      slot._baseY = (Math.random() * 2 - 1) * 3.2;
+      slot._baseZ = -18 - Math.random() * 6;
+      slot._baseW = (Math.random() * 2 - 1) * diff.wSpread;
+      slot._wAmp = (state.missionTime < 40 ? 0.25 : 0.65) + Math.min(1.2, (state.stage - 1) * 0.25);
+      slot._wSpeed = (0.45 + Math.random() * 0.5) * diff.speedMult;
+      slot._rotSpd = (0.8 + Math.random() * 0.9) * diff.rotMult;
+      slot._phase = Math.random() * Math.PI * 2;
+      slot._fireTimer = diff.fireInterval * (0.6 + Math.random() * 0.8);
+
+      slot.position.set(slot._baseX, slot._baseY, slot._baseZ, slot._baseW);
+      slot.velocity.set(0, 0, 0, 0);
+    }
+
+    function firePlayerLaser() {
+      let slot = null;
+      for (let i = 0; i < playerBullets.length; i++) {
+        if (!playerBullets[i]._active) {
+          slot = playerBullets[i];
+          break;
+        }
+      }
+      if (!slot) return;
+
+      slot._active = true;
+      slot.visible = true;
+      slot._life = 1.45;
+      slot.position.set(
+        playerEntity.position.x,
+        playerEntity.position.y,
+        playerEntity.position.z - 0.8,
+        playerEntity.position.w
+      );
+
+      // Subtle aim-assist toward nearest in-slice enemy within a narrow forward cone
+      let dirX = 0, dirY = 0, dirZ = -1, dirW = 0;
+      let bestScore = 999;
+      for (let i = 0; i < enemies.length; i++) {
+        const en = enemies[i];
+        if (!en._active) continue;
+        const dw = Math.abs(en.position.w - playerEntity.position.w);
+        if (dw > 0.95) continue;
+        const dx = en.position.x - slot.position.x;
+        const dy = en.position.y - slot.position.y;
+        const dz = en.position.z - slot.position.z;
+        if (dz >= -1.0) continue;
+        const dist3 = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        const lateral = Math.sqrt(dx * dx + dy * dy) / Math.max(1, -dz);
+        if (lateral < 0.22 && dist3 < bestScore) {
+          bestScore = dist3;
+          const inv = 1 / dist3;
+          dirX = dx * inv;
+          dirY = dy * inv;
+          dirZ = dz * inv;
+          dirW = (en.position.w - slot.position.w) * 0.65 * inv;
+        }
+      }
+
+      const speed = 28.0;
+      slot.velocity.set(dirX * speed, dirY * speed, dirZ * speed, dirW * speed);
+      slot.rotation.set(0, 0, 0, 0, 0, 0);
+      playSound(slot.position, 760, 0.08, 'triangle', 0.22);
+    }
+
+    function fireEnemyShot(en) {
+      let slot = null;
+      for (let i = 0; i < enemyBullets.length; i++) {
+        if (!enemyBullets[i]._active) {
+          slot = enemyBullets[i];
+          break;
+        }
+      }
+      if (!slot) return;
+
+      slot._active = true;
+      slot.visible = true;
+      slot._life = 3.6;
+      slot.position.copy(en.position);
+
+      _vTmp1.set(
+        playerEntity.position.x - en.position.x,
+        playerEntity.position.y - en.position.y,
+        playerEntity.position.z - en.position.z,
+        (playerEntity.position.w - en.position.w) * 0.25
+      ).normalize();
+
+      const spd = 8.5 + Math.min(7.5, state.stage * 0.9);
+      slot.velocity.set(_vTmp1.x * spd, _vTmp1.y * spd, _vTmp1.z * spd, _vTmp1.w * spd);
+      playSound(en.position, 290, 0.14, 'sawtooth', 0.16);
+    }
+
+    function triggerWSonar() {
+      if (!scene || state.sonarCooldown > 0 || state.mode !== STATE_PLAYING) return;
+      state.sonarCooldown = 1.6;
+      scene.sonar.pulse(playerEntity.position, 11.5, 24.0, _sonarColor);
+      playSound(playerEntity.position, 520, 0.42, 'sine', 0.35);
+    }
+
+    // Button & Touch Events (Strict pointer-events isolation; preventDefault ONLY on canvas & stickZone)
+    startBtn.addEventListener('click', () => {
+      startMission();
+    });
+
+    retryBtn.addEventListener('click', () => {
+      startMission();
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (state.mode === STATE_PLAYING && e.button === 0) {
+        safeAudioUnlock();
+        touchCtrl.mouseFire = true;
+      }
+    });
+    window.addEventListener('mouseup', () => {
+      touchCtrl.mouseFire = false;
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      safeAudioUnlock();
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+    }, { passive: false });
+
+    // Virtual Joystick (preventDefault ONLY on stickZone)
+    function updateStickFromTouch(touch) {
+      const rect = stickZone.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxR = rect.width * 0.38;
+      let dx = touch.clientX - cx;
+      let dy = touch.clientY - cy;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      stickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      touchCtrl.stickX = dx / maxR;
+      touchCtrl.stickY = -dy / maxR;
+    }
+
+    function resetStick() {
+      touchCtrl.stickActive = false;
+      touchCtrl.stickId = -1;
+      touchCtrl.stickX = 0;
+      touchCtrl.stickY = 0;
+      stickKnob.style.transform = 'translate(-50%, -50%)';
+    }
+
+    stickZone.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      safeAudioUnlock();
+      if (e.changedTouches.length > 0) {
+        const t = e.changedTouches[0];
+        touchCtrl.stickActive = true;
+        touchCtrl.stickId = t.identifier;
+        updateStickFromTouch(t);
+      }
+    }, { passive: false });
+
+    stickZone.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (!touchCtrl.stickActive) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === touchCtrl.stickId) {
+          updateStickFromTouch(e.changedTouches[i]);
+          break;
+        }
+      }
+    }, { passive: false });
+
+    stickZone.addEventListener('touchend', (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === touchCtrl.stickId) {
+          resetStick();
+          break;
+        }
+      }
+    });
+    stickZone.addEventListener('touchcancel', resetStick);
+
+    // Holdable action buttons
+    function bindHoldButton(btn, keyName) {
+      const onDown = (e) => {
+        safeAudioUnlock();
+        touchCtrl[keyName] = true;
+        btn.classList.add('active');
+        if (e.type === 'mousedown') e.stopPropagation();
+      };
+      const onUp = () => {
+        touchCtrl[keyName] = false;
+        btn.classList.remove('active');
+      };
+      btn.addEventListener('touchstart', onDown, { passive: true });
+      btn.addEventListener('touchend', onUp, { passive: true });
+      btn.addEventListener('touchcancel', onUp, { passive: true });
+      btn.addEventListener('mousedown', onDown);
+      window.addEventListener('mouseup', onUp);
+    }
+
+    bindHoldButton(btnWUp, 'wUp');
+    bindHoldButton(btnWDown, 'wDown');
+    bindHoldButton(btnFire, 'fire');
+
+    btnSonar.addEventListener('click', () => {
+      safeAudioUnlock();
+      touchCtrl.sonarQueued = true;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Enter' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        if (state.mode === STATE_PLAYING) {
+          touchCtrl.sonarQueued = true;
         }
       }
     });
 
-    // 描画後にW軸レーダーを更新
-    scene.on('render', () => {
-      radar.render(scene.entities, scene.camera);
-    });
+    // Main 60Hz Scene Update Loop (Zero-GC)
+    if (scene) {
+      scene.on('update', (dt) => {
+        if (state.bannerTimer > 0) {
+          state.bannerTimer -= dt;
+          if (state.bannerTimer <= 0) {
+            stageBanner.classList.remove('visible');
+          }
+        }
 
-    game.setScene(scene);
-    game.start();
+        // Title / Game Over background idle camera
+        if (state.mode !== STATE_PLAYING) {
+          const t = performance.now() * 0.0005;
+          scene.camera.position.set(Math.sin(t) * 4.5, 1.8, 7.5, Math.sin(t * 0.7) * 1.1);
+          scene.camera.target.set(0, 0, -4, 0);
+          return;
+        }
+
+        state.missionTime += dt;
+        if (state.fireCooldown > 0) state.fireCooldown -= dt;
+        if (state.sonarCooldown > 0) state.sonarCooldown -= dt;
+        if (state.invulnTimer > 0) state.invulnTimer -= dt;
+
+        // Stage Clear Transition Check
+        if (state.stageTransitionTimer > 0) {
+          state.stageTransitionTimer -= dt;
+          if (state.stageTransitionTimer <= 0) {
+            setupStage(state.stage + 1);
+          }
+        }
+
+        // Player Movement Input (WASD/Arrows for X/Y, Q/E for Z, R/F for W + Virtual Controls)
+        const inp = game.input;
+        let moveX = (inp.isDown('KeyD') || inp.isDown('ArrowRight') ? 1 : 0) -
+                    (inp.isDown('KeyA') || inp.isDown('ArrowLeft') ? 1 : 0) + touchCtrl.stickX;
+        let moveY = (inp.isDown('KeyW') || inp.isDown('ArrowUp') ? 1 : 0) -
+                    (inp.isDown('KeyS') || inp.isDown('ArrowDown') ? 1 : 0) + touchCtrl.stickY;
+        let moveZ = (inp.isDown('KeyE') ? 1 : 0) - (inp.isDown('KeyQ') ? 1 : 0);
+        let moveW = (inp.isDown('KeyR') ? 1 : 0) - (inp.isDown('KeyF') ? 1 : 0) +
+                    (touchCtrl.wUp ? 1 : 0) - (touchCtrl.wDown ? 1 : 0);
+
+        moveX = Math.max(-1, Math.min(1, moveX));
+        moveY = Math.max(-1, Math.min(1, moveY));
+        moveZ = Math.max(-1, Math.min(1, moveZ));
+        moveW = Math.max(-1, Math.min(1, moveW));
+
+        const speed3D = 8.8;
+        const speedW = 3.6;
+        const lerpK = 1 - Math.exp(-10 * dt);
+
+        playerEntity.velocity.x += (moveX * speed3D - playerEntity.velocity.x) * lerpK;
+        playerEntity.velocity.y += (moveY * speed3D - playerEntity.velocity.y) * lerpK;
+        playerEntity.velocity.z += (moveZ * speed3D * 0.7 - playerEntity.velocity.z) * lerpK;
+        playerEntity.velocity.w += (moveW * speedW - playerEntity.velocity.w) * lerpK;
+
+        // Clamp player arena bounds
+        const p = playerEntity.position;
+        if (p.x < -7.5) { p.x = -7.5; playerEntity.velocity.x = 0; }
+        if (p.x > 7.5) { p.x = 7.5; playerEntity.velocity.x = 0; }
+        if (p.y < -3.0) { p.y = -3.0; playerEntity.velocity.y = 0; }
+        if (p.y > 4.2) { p.y = 4.2; playerEntity.velocity.y = 0; }
+        if (p.z < -2.0) { p.z = -2.0; playerEntity.velocity.z = 0; }
+        if (p.z > 5.0) { p.z = 5.0; playerEntity.velocity.z = 0; }
+        if (p.w < -state.wBound) { p.w = -state.wBound; playerEntity.velocity.w = 0; }
+        if (p.w > state.wBound) { p.w = state.wBound; playerEntity.velocity.w = 0; }
+
+        // Dynamic 4D banking rotation on player fighter
+        playerEntity.rotation.xy = -playerEntity.velocity.x * 0.055;
+        playerEntity.rotation.yz = playerEntity.velocity.y * 0.04;
+        playerEntity.rotation.xw += playerEntity.velocity.w * 0.8 * dt;
+        playerEntity.rotation.zw += 0.55 * dt;
+
+        // Chase Camera smoothly synced with player W
+        scene.camera.position.set(
+          p.x * 0.65,
+          p.y * 0.65 + 1.35,
+          p.z + 5.6,
+          p.w
+        );
+        scene.camera.target.set(
+          p.x * 0.85,
+          p.y * 0.85,
+          p.z - 9.0,
+          p.w
+        );
+
+        // Fire & Sonar
+        if ((inp.isDown('Space') || touchCtrl.fire || touchCtrl.mouseFire) && state.fireCooldown <= 0) {
+          state.fireCooldown = 0.15;
+          firePlayerLaser();
+        }
+        if (touchCtrl.sonarQueued) {
+          touchCtrl.sonarQueued = false;
+          triggerWSonar();
+        }
+
+        // Update Gravity Wells Visuals
+        for (let i = 0; i < wells.length; i++) {
+          const wItem = wells[i];
+          if (!wItem.well.enabled) continue;
+          wItem.phase += dt * 1.4;
+          wItem.well.position.y = Math.sin(wItem.phase) * 1.8;
+          wItem.entity.position.copy(wItem.well.position);
+          wItem.entity.rotation.xw += 1.6 * dt;
+          wItem.entity.rotation.yw += 1.1 * dt;
+          wItem.entity.rotation.xy += 0.9 * dt;
+        }
+
+        // Enemy Spawning
+        if (state.stageTransitionTimer <= 0 && state.stageKills < state.stageTarget) {
+          state.spawnTimer -= dt;
+          if (state.spawnTimer <= 0) {
+            spawnEnemy();
+            state.spawnTimer = state.missionTime < 40 ? 1.4 : Math.max(0.55, 1.25 - state.stage * 0.1);
+          }
+        }
+
+        // Update Enemies & Reticle Lock Check
+        let lockedOn = false;
+        const diff = getDifficultyParams();
+        for (let i = 0; i < enemies.length; i++) {
+          const en = enemies[i];
+          if (!en._active) continue;
+
+          en._phase += dt * en._wSpeed;
+          en.position.x = en._baseX + Math.sin(en._phase * 0.9) * 2.2 * diff.speedMult;
+          en.position.y = en._baseY + Math.cos(en._phase * 0.7) * 1.2;
+          en.position.z += (1.1 + state.stage * 0.16) * diff.speedMult * dt;
+          en.position.w = en._baseW + Math.sin(en._phase * 1.1) * en._wAmp;
+
+          // 4D Polytope rotation
+          en.rotation.xy += en._rotSpd * 0.7 * dt;
+          en.rotation.xw += en._rotSpd * 0.9 * dt;
+          en.rotation.yw += en._rotSpd * 0.6 * dt;
+          en.rotation.zw += en._rotSpd * 0.8 * dt;
+
+          // Check lock indicator
+          const dwP = Math.abs(en.position.w - p.w);
+          if (dwP < 0.85 && Math.abs(en.position.x - p.x) < 1.3 && Math.abs(en.position.y - p.y) < 1.3) {
+            lockedOn = true;
+          }
+
+          // Enemy Firing
+          en._fireTimer -= dt;
+          if (en._fireTimer <= 0 && en.position.z < p.z - 2.0) {
+            en._fireTimer = diff.fireInterval * (0.75 + Math.random() * 0.5);
+            fireEnemyShot(en);
+          }
+
+          // Enemy passes player or collides
+          const d4 = en.position.distanceTo(p);
+          if (d4 < 1.15 && state.invulnTimer <= 0) {
+            en._active = false;
+            en.visible = false;
+            state.hp -= 20;
+            state.invulnTimer = 0.65;
+            scene.camera.shake4D(0.45, 0.35);
+            scene.particles.burst(p, 36, 5.5, _dmgColor);
+            playSound(p, 150, 0.25, 'sawtooth', 0.4);
+            if (state.hp <= 0) {
+              state.hp = 0;
+              updateHUD();
+              triggerGameOver();
+              return;
+            }
+          } else if (en.position.z > p.z + 4.5) {
+            // Recycle enemy to back of arena if missed
+            en._baseZ = -20 - Math.random() * 4;
+            en.position.z = en._baseZ;
+          }
+        }
+
+        if (lockedOn) reticle.classList.add('locked');
+        else reticle.classList.remove('locked');
+
+        // Update Player Bullets & 4D Hit Detection
+        for (let i = 0; i < playerBullets.length; i++) {
+          const b = playerBullets[i];
+          if (!b._active) continue;
+          b._life -= dt;
+          b.rotation.zw += 6.0 * dt;
+
+          if (b._life <= 0 || b.position.z < -34) {
+            b._active = false;
+            b.visible = false;
+            b.velocity.set(0, 0, 0, 0);
+            continue;
+          }
+
+          for (let j = 0; j < enemies.length; j++) {
+            const en = enemies[j];
+            if (!en._active) continue;
+
+            const dw = Math.abs(b.position.w - en.position.w);
+            if (dw > 0.92) continue;
+
+            const dx = b.position.x - en.position.x;
+            const dy = b.position.y - en.position.y;
+            const dz = b.position.z - en.position.z;
+            const dist3Sq = dx * dx + dy * dy + dz * dz;
+
+            if (dist3Sq < 1.25) {
+              b._active = false;
+              b.visible = false;
+              b.velocity.set(0, 0, 0, 0);
+              en._hp--;
+
+              if (en._hp <= 0) {
+                en._active = false;
+                en.visible = false;
+                state.kills++;
+                state.stageKills++;
+                state.score += (en._type + 1) * 100 * state.stage;
+                scene.particles.burst(en.position, 42, 6.5, _boomColor);
+                scene.camera.shake4D(0.18, 0.16);
+                playSound(en.position, 240 + en._type * 90, 0.24, 'square', 0.32);
+
+                if (state.stageKills >= state.stageTarget && state.stageTransitionTimer <= 0) {
+                  state.hp = Math.min(state.maxHp, state.hp + 20);
+                  state.stageTransitionTimer = 2.0;
+                  showBanner('STAGE ' + state.stage + ' CLEAR!', 'SHIELD +20% // WARPING TO NEXT SECTOR', 2.0);
+                  playSound(p, 660, 0.45, 'triangle', 0.35);
+                }
+              } else {
+                scene.particles.burst(b.position, 16, 4.0, _hitColor);
+                playSound(en.position, 480, 0.1, 'triangle', 0.22);
+              }
+              break;
+            }
+          }
+        }
+
+        // Update Enemy Bullets & 4D Dodge Mechanics
+        for (let i = 0; i < enemyBullets.length; i++) {
+          const eb = enemyBullets[i];
+          if (!eb._active) continue;
+          eb._life -= dt;
+          eb.rotation.xw += 4.0 * dt;
+          eb.rotation.xy += 4.0 * dt;
+
+          if (eb._life <= 0 || eb.position.z > p.z + 5.5) {
+            eb._active = false;
+            eb.visible = false;
+            eb.velocity.set(0, 0, 0, 0);
+            continue;
+          }
+
+          // Hit only if both 3D position AND W-axis coordinate match!
+          const dw = Math.abs(eb.position.w - p.w);
+          if (dw <= 0.72 && state.invulnTimer <= 0) {
+            const dx = eb.position.x - p.x;
+            const dy = eb.position.y - p.y;
+            const dz = eb.position.z - p.z;
+            if (dx * dx + dy * dy + dz * dz < 0.75) {
+              eb._active = false;
+              eb.visible = false;
+              eb.velocity.set(0, 0, 0, 0);
+              state.hp -= 12 + Math.min(10, state.stage * 2);
+              state.invulnTimer = 0.45;
+              scene.camera.shake4D(0.35, 0.25);
+              scene.particles.burst(p, 28, 5.0, _dmgColor);
+              playSound(p, 140, 0.22, 'sawtooth', 0.38);
+
+              if (state.hp <= 0) {
+                state.hp = 0;
+                updateHUD();
+                triggerGameOver();
+                return;
+              }
+            }
+          }
+        }
+
+        // Update HUD & W-Axis Radar (throttled to ~30Hz for mobile smoothness)
+        state.radarTick += dt;
+        if (state.radarTick >= 0.033) {
+          state.radarTick = 0;
+          updateHUD();
+          if (radar) radar.render(scene.entities, scene.camera);
+        }
+      });
+    }
   </script>
 </body>
 </html>
