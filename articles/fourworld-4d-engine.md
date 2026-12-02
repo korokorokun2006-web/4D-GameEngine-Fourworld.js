@@ -82,4 +82,5 @@ import { FW } from './fourworld.js';
 Fourworld.js のソースコードは MIT ライセンスで GitHub に公開しています。ぜひブラウザデモを遊んでみて、感想や GitHub での Star をいただけると励みになります！
 
 • Live Demo: https://korokorokun2006-web.github.io/4D-GameEngine-Fourworld.js/
+
 • GitHub: https://github.com/korokorokun2006-web/4D-GameEngine-Fourworld.js
