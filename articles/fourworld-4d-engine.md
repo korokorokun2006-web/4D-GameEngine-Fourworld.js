@@ -17,7 +17,6 @@ Fourworld.js 上で構築した4Dスペースシューティングゲーム「HY
 👉 Live Demo をプレイする:https://korokorokun2006-web.github.io/4D-GameEngine-Fourworld.js/
 
 👉 GitHub リポジトリ (MIT License):https://github.com/korokorokun2006-web/4D-GameEngine-Fourworld.js
-:::
 
 プレイ動画
 
