@@ -8,7 +8,7 @@ published: true
 
 ## はじめに
 2D、3Dエンジンの開発を経て、合計3年をかけて外部ライブラリを一切使わない依存ゼロのピュアJavaScript＋WebGLによる4次元空間（X, Y, Z, W）ゲームエンジン「**Fourworld.js**」を完成させました。ブラウザ上で動作する4Dスペースシューティング「HYPERION-4D」のライブデモやGitHubリポジトリが公開されています。
-github.io 
+[github.io](https://korokorokun2006-web.github.io/4D-GameEngine-Fourworld.js/) 
 
 ## 特徴と技術構成
 視覚トリックではなく、すべての要素を4次元空間上で直接計算しています。
