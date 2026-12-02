@@ -13,7 +13,9 @@ published: true
 :::message
 ブラウザで今すぐ遊べます（インストール不要）
 Fourworld.js 上で構築した4Dスペースシューティングゲーム「HYPERION-4D」のライブデモを公開しています。
+
 👉 Live Demo をプレイする:https://korokorokun2006-web.github.io/4D-GameEngine-Fourworld.js/
+
 👉 GitHub リポジトリ (MIT License):https://github.com/korokorokun2006-web/4D-GameEngine-Fourworld.js
 :::
 
