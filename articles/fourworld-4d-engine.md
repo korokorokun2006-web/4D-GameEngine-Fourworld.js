@@ -21,6 +21,7 @@ Fourworld.js 上で構築した4Dスペースシューティングゲーム「HY
 プレイ動画
 
 https://youtu.be/xWTLS6cz6TA
+
 3D空間だけでは絶対に回避できない敵の弾幕を、第4の軸（W軸）へ移動することですり抜けるという、4次元ならではのゲーム体験を実現しています。
 
 Fourworld.js の特徴と技術構成
@@ -79,5 +80,6 @@ import { FW } from './fourworld.js';
 2D（1年）→ 3D（1年）→ 4D（1年）とステップアップしてきましたが、次はいよいよ空間的な 「純粋な5Dゲームエンジン」 の開発に挑みます。
 5次元空間（X, Y, Z, W, V）になると回転平面は10個に増え、5D→4D→3Dという2段階の超平面スライスや新たな空間知覚の仕組みが必要になります。
 Fourworld.js のソースコードは MIT ライセンスで GitHub に公開しています。ぜひブラウザデモを遊んでみて、感想や GitHub での Star をいただけると励みになります！
+
 • Live Demo: https://korokorokun2006-web.github.io/4D-GameEngine-Fourworld.js/
 • GitHub: https://github.com/korokorokun2006-web/4D-GameEngine-Fourworld.js
